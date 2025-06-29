@@ -61,6 +61,9 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     override init() {
         super.init()
+        if CustomizationManager.loadJetModel() == .goliath {
+            playerHealth = 4
+        }
         rootNode.childNodes.forEach { $0.removeFromParentNode() }
         physicsWorld.contactDelegate = self
         setupBackground()
@@ -215,7 +218,11 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     func restartGame() {
         DispatchQueue.main.async {
             self.score = 0
-            self.playerHealth = 3
+            if CustomizationManager.loadJetModel() == .goliath {
+                self.playerHealth = 4
+            } else {
+                self.playerHealth = 3
+            }
             self.currentLevel = 1
             self.respawnsLeft = 3
         }
@@ -379,7 +386,14 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         maxBossHealth = 10 * currentLevel
         currentBossHealth = maxBossHealth
         
-        bossNode = createBossNode(level: currentLevel)
+        if currentLevel >= 3 {
+            bossNode = createEliteBossNode(level: currentLevel)
+            addMovement(to: bossNode!)
+        } else {
+            bossNode = createBossNode(level: currentLevel)
+        }
+        
+        // ... (rest of the function remains the same, starting from the 'bossNode!.position' line)
         bossNode!.position = SCNVector3(x: 0, y: 0.5, z: playerNode.position.z - 40)
         rootNode.addChildNode(bossNode!)
         
@@ -435,7 +449,14 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         let numberOfSpawns = min(5, 2 + currentLevel)
         for _ in 1...numberOfSpawns {
             if Int.random(in: 1...3) == 1 {
-                let obstacleNode = createEnemyJetNode()
+                let obstacleNode: SCNNode
+                if currentLevel >= 3 && Bool.random() { // 50% chance for elite enemy from level 3
+                    obstacleNode = createEliteEnemyJetNode()
+                    addMovement(to: obstacleNode)
+                } else {
+                    obstacleNode = createEnemyJetNode()
+                }
+                
                 let lane = [-1, 0, 1].randomElement()!
                 obstacleNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 0.5, z: floorNode.position.z - (Float.random(in: 5...45)))
                 let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 2.8, height: 1.0, length: 2.5, chamferRadius: 0.0), options: nil)
@@ -443,12 +464,18 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
                 physicsBody.categoryBitMask = PhysicsCategory.obstacle
                 physicsBody.contactTestBitMask = PhysicsCategory.player | PhysicsCategory.playerLaser
                 obstacleNode.physicsBody = physicsBody
-                let waitAction = SCNAction.wait(duration: max(1.0, 2.5 - Double(currentLevel) * 0.5), withRange: 1.0)
+                
+                var waitDuration = max(1.0, 2.5 - Double(currentLevel) * 0.5)
+                if CustomizationManager.loadJetModel() == .stealth {
+                    waitDuration *= 1.5 // Enemies take 50% longer to fire
+                }
+
+                let waitAction = SCNAction.wait(duration: waitDuration, withRange: 1.0)
                 let shootAction = SCNAction.run { [weak self, weak obstacleNode] _ in
                     guard let self = self, let node = obstacleNode else { return }
                     self.fireEnemyLaser(from: node)
                 }
-                obstacleNode.runAction(.repeatForever(.sequence([waitAction, shootAction])))
+                obstacleNode.runAction(SCNAction.repeatForever(SCNAction.sequence([waitAction, shootAction])))
                 rootNode.addChildNode(obstacleNode)
                 activeObstacles.append(obstacleNode)
             }
@@ -787,6 +814,10 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             return createStandardJet(skin: skin)
         case .interceptor:
             return createInterceptorJet(skin: skin)
+        case .goliath:
+            return createStandardJet(skin: skin) // Or a new goliath model
+        case .stealth:
+            return createInterceptorJet(skin: skin) // Or a new stealth model
         }
     }
     
@@ -992,4 +1023,74 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         
         rootNode.addChildNode(playerNode)
     }
+    
+    //Elite enemy Jets and Boss
+    private func createEliteEnemyJetNode() -> SCNNode {
+        let eliteJet = SCNNode()
+
+        let fuselage = SCNNode(geometry: SCNCylinder(radius: 0.3, height: 2.0))
+        fuselage.eulerAngles.x = .pi / 2
+        fuselage.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 1.0)
+        eliteJet.addChildNode(fuselage)
+        
+        let cockpit = SCNNode(geometry: SCNSphere(radius: 0.4))
+        cockpit.position = SCNVector3(x: 0, y: 0.1, z: 0.7)
+        cockpit.geometry?.firstMaterial?.diffuse.contents = UIColor.red.withAlphaComponent(0.8)
+        eliteJet.addChildNode(cockpit)
+        
+        let wing = SCNNode(geometry: SCNBox(width: 2.5, height: 0.1, length: 0.8, chamferRadius: 0.05))
+        wing.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.3, green: 0.3, blue: 0.3, alpha: 1.0)
+        eliteJet.addChildNode(wing)
+        
+        let tail = SCNNode(geometry: SCNBox(width: 0.1, height: 0.6, length: 0.4, chamferRadius: 0.02))
+        tail.position = SCNVector3(x: 0, y: 0.4, z: -0.8)
+        tail.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.3, green: 0.3, blue: 0.3, alpha: 1.0)
+        eliteJet.addChildNode(tail)
+
+        return eliteJet
+    }
+
+    private func createEliteBossNode(level: Int) -> SCNNode {
+        let boss = createEliteEnemyJetNode()
+        let scale = 1.8 + CGFloat(level - 2) * 0.2 // Start larger and scale up
+        boss.scale = SCNVector3(scale, scale, scale)
+        boss.name = "boss"
+
+        let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 3.5 * scale, height: 1.0 * scale, length: 2.5 * scale, chamferRadius: 0.0), options: nil)
+        let physicsBody = SCNPhysicsBody(type: .static, shape: physicsShape)
+        physicsBody.categoryBitMask = PhysicsCategory.boss
+        physicsBody.contactTestBitMask = PhysicsCategory.player | PhysicsCategory.playerLaser
+        boss.physicsBody = physicsBody
+
+        return boss
+    }
+    
+    //Track Elite jets movement
+    private func addMovement(to enemyNode: SCNNode) {
+        let moveSide = SCNAction.run { (node) in
+            let lane = [-1, 0, 1].randomElement()!
+            let moveAction = SCNAction.move(to: SCNVector3(x: Float(lane) * self.laneWidth, y: node.position.y, z: node.position.z), duration: 1.5)
+            node.runAction(moveAction)
+        }
+
+        let jump = SCNAction.run { (node) in
+            let jumpUp = SCNAction.moveBy(x: 0, y: 2, z: 0, duration: 0.4)
+            jumpUp.timingMode = .easeOut
+            let jumpDown = SCNAction.moveBy(x: 0, y: -2, z: 0, duration: 0.5)
+            jumpDown.timingMode = .easeIn
+            node.runAction(SCNAction.sequence([jumpUp, jumpDown]))
+        }
+
+        let wait = SCNAction.wait(duration: 3.0, withRange: 2.0)
+        let chooseMove = SCNAction.run { (node) in
+            if Bool.random() {
+                node.runAction(moveSide)
+            } else {
+                node.runAction(jump)
+            }
+        }
+
+        enemyNode.runAction(SCNAction.repeatForever(SCNAction.sequence([wait, chooseMove])))
+    }
 }
+

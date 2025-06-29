@@ -204,8 +204,17 @@ struct CustomizeView: View {
                         Text("Jet Model").font(.title).foregroundColor(.white)
                         ForEach(JetModel.allCases, id: \.self) { model in
                             HStack {
-                                Text(model.rawValue)
+                                VStack(alignment: .leading) {
+                                    Text(model.displayName)
+                                        .font(.headline)
+                                        .foregroundColor(.white) // Added this line
+                                    Text(model.abilityDescription)
+                                        .font(.caption)
+                                        .foregroundColor(.white.opacity(0.8))
+                                }
+
                                 Spacer()
+
                                 if unlockedModels.contains(model) {
                                     Button(action: {
                                         selectedModel = model
@@ -214,9 +223,10 @@ struct CustomizeView: View {
                                         Text(selectedModel == model ? "Selected" : "Select")
                                     }
                                     .buttonStyle(.bordered)
+                                    .disabled(selectedModel == model)
                                 } else {
-                                    PurchaseButton(cost: 500, orbs: orbCount) {
-                                        CustomizationManager.purchaseModel(model, cost: 500)
+                                    PurchaseButton(cost: model.cost, orbs: orbCount) {
+                                        CustomizationManager.purchaseModel(model, cost: model.cost)
                                         unlockedModels = CustomizationManager.loadUnlockedModels()
                                         orbCount = CustomizationManager.loadOrbCount()
                                     }
@@ -229,6 +239,7 @@ struct CustomizeView: View {
                         ForEach(JetSkin.allCases, id: \.self) { skin in
                              HStack {
                                 Text(skin.rawValue)
+                                    .foregroundColor(.white) // Added this line
                                 Spacer()
                                 if unlockedSkins.contains(skin) {
                                     Button(action: {
@@ -253,6 +264,7 @@ struct CustomizeView: View {
                         ForEach(LaserColor.allCases, id: \.self) { color in
                              HStack {
                                 Text(color.rawValue)
+                                    .foregroundColor(.white) // Added this line
                                 Spacer()
                                 if unlockedLaserColors.contains(color) {
                                     Button(action: {
@@ -340,4 +352,3 @@ struct StarfieldView: UIViewRepresentable {
     
     func updateUIView(_ uiView: SCNView, context: Context) {}
 }
-

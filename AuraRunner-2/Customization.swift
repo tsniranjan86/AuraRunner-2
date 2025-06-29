@@ -9,6 +9,38 @@ import SwiftUI
 enum JetModel: String, CaseIterable, Codable {
     case standard = "Standard"
     case interceptor = "Interceptor"
+    case goliath = "Goliath"
+    case stealth = "Stealth"
+
+    var displayName: String {
+        return self.rawValue
+    }
+
+    var abilityDescription: String {
+        switch self {
+        case .standard:
+            return "The Default choice."
+        case .interceptor:
+            return "A faster and more agile."
+        case .goliath:
+            return "Starts with an extra heart."
+        case .stealth:
+            return "More difficult for enemies to target."
+        }
+    }
+
+    var cost: Int {
+        switch self {
+        case .standard:
+            return 0
+        case .interceptor:
+            return 500
+        case .goliath:
+            return 750
+        case .stealth:
+            return 1000
+        }
+    }
 }
 
 enum JetSkin: String, CaseIterable, Codable {
@@ -16,6 +48,7 @@ enum JetSkin: String, CaseIterable, Codable {
     case red = "Red"
     case blue = "Blue"
     case green = "Green"
+    case cyan = "Cyan"
     
     var color: UIColor {
         switch self {
@@ -23,6 +56,7 @@ enum JetSkin: String, CaseIterable, Codable {
         case .red: return .red
         case .blue: return .blue
         case .green: return .green
+        case .cyan: return .cyan
         }
     }
 }
@@ -31,12 +65,16 @@ enum LaserColor: String, CaseIterable, Codable {
     case green = "Green"
     case yellow = "Yellow"
     case pink = "Pink"
+    case magenta = "Magenta"
+    case cyan = "Cyan"
     
     var color: UIColor {
         switch self {
         case .green: return .green
         case .yellow: return .yellow
         case .pink: return .systemPink
+        case .magenta: return .magenta
+        case .cyan: return .cyan
         }
     }
 }
