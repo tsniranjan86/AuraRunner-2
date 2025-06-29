@@ -1,0 +1,559 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		D9910B1C2E0CEAFE00F2BDD6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D9910B042E0CEAFC00F2BDD6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D9910B0B2E0CEAFC00F2BDD6;
+			remoteInfo = "AuraRunner-2";
+		};
+		D9910B262E0CEAFE00F2BDD6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D9910B042E0CEAFC00F2BDD6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D9910B0B2E0CEAFC00F2BDD6;
+			remoteInfo = "AuraRunner-2";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		D9910B0C2E0CEAFC00F2BDD6 /* AuraRunner-2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AuraRunner-2.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D9910B1B2E0CEAFE00F2BDD6 /* AuraRunner-2Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "AuraRunner-2Tests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D9910B252E0CEAFE00F2BDD6 /* AuraRunner-2UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "AuraRunner-2UITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D9910B0E2E0CEAFC00F2BDD6 /* AuraRunner-2 */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "AuraRunner-2";
+			sourceTree = "<group>";
+		};
+		D9910B1E2E0CEAFE00F2BDD6 /* AuraRunner-2Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "AuraRunner-2Tests";
+			sourceTree = "<group>";
+		};
+		D9910B282E0CEAFE00F2BDD6 /* AuraRunner-2UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "AuraRunner-2UITests";
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D9910B092E0CEAFC00F2BDD6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9910B182E0CEAFE00F2BDD6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9910B222E0CEAFE00F2BDD6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D9910B032E0CEAFC00F2BDD6 = {
+			isa = PBXGroup;
+			children = (
+				D9910B0E2E0CEAFC00F2BDD6 /* AuraRunner-2 */,
+				D9910B1E2E0CEAFE00F2BDD6 /* AuraRunner-2Tests */,
+				D9910B282E0CEAFE00F2BDD6 /* AuraRunner-2UITests */,
+				D9910B0D2E0CEAFC00F2BDD6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D9910B0D2E0CEAFC00F2BDD6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D9910B0C2E0CEAFC00F2BDD6 /* AuraRunner-2.app */,
+				D9910B1B2E0CEAFE00F2BDD6 /* AuraRunner-2Tests.xctest */,
+				D9910B252E0CEAFE00F2BDD6 /* AuraRunner-2UITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D9910B0B2E0CEAFC00F2BDD6 /* AuraRunner-2 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D9910B2F2E0CEAFE00F2BDD6 /* Build configuration list for PBXNativeTarget "AuraRunner-2" */;
+			buildPhases = (
+				D9910B082E0CEAFC00F2BDD6 /* Sources */,
+				D9910B092E0CEAFC00F2BDD6 /* Frameworks */,
+				D9910B0A2E0CEAFC00F2BDD6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D9910B0E2E0CEAFC00F2BDD6 /* AuraRunner-2 */,
+			);
+			name = "AuraRunner-2";
+			packageProductDependencies = (
+			);
+			productName = "AuraRunner-2";
+			productReference = D9910B0C2E0CEAFC00F2BDD6 /* AuraRunner-2.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D9910B1A2E0CEAFE00F2BDD6 /* AuraRunner-2Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D9910B322E0CEAFE00F2BDD6 /* Build configuration list for PBXNativeTarget "AuraRunner-2Tests" */;
+			buildPhases = (
+				D9910B172E0CEAFE00F2BDD6 /* Sources */,
+				D9910B182E0CEAFE00F2BDD6 /* Frameworks */,
+				D9910B192E0CEAFE00F2BDD6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D9910B1D2E0CEAFE00F2BDD6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D9910B1E2E0CEAFE00F2BDD6 /* AuraRunner-2Tests */,
+			);
+			name = "AuraRunner-2Tests";
+			packageProductDependencies = (
+			);
+			productName = "AuraRunner-2Tests";
+			productReference = D9910B1B2E0CEAFE00F2BDD6 /* AuraRunner-2Tests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D9910B242E0CEAFE00F2BDD6 /* AuraRunner-2UITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D9910B352E0CEAFE00F2BDD6 /* Build configuration list for PBXNativeTarget "AuraRunner-2UITests" */;
+			buildPhases = (
+				D9910B212E0CEAFE00F2BDD6 /* Sources */,
+				D9910B222E0CEAFE00F2BDD6 /* Frameworks */,
+				D9910B232E0CEAFE00F2BDD6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D9910B272E0CEAFE00F2BDD6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D9910B282E0CEAFE00F2BDD6 /* AuraRunner-2UITests */,
+			);
+			name = "AuraRunner-2UITests";
+			packageProductDependencies = (
+			);
+			productName = "AuraRunner-2UITests";
+			productReference = D9910B252E0CEAFE00F2BDD6 /* AuraRunner-2UITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D9910B042E0CEAFC00F2BDD6 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1630;
+				LastUpgradeCheck = 1630;
+				TargetAttributes = {
+					D9910B0B2E0CEAFC00F2BDD6 = {
+						CreatedOnToolsVersion = 16.3;
+					};
+					D9910B1A2E0CEAFE00F2BDD6 = {
+						CreatedOnToolsVersion = 16.3;
+						TestTargetID = D9910B0B2E0CEAFC00F2BDD6;
+					};
+					D9910B242E0CEAFE00F2BDD6 = {
+						CreatedOnToolsVersion = 16.3;
+						TestTargetID = D9910B0B2E0CEAFC00F2BDD6;
+					};
+				};
+			};
+			buildConfigurationList = D9910B072E0CEAFC00F2BDD6 /* Build configuration list for PBXProject "AR" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D9910B032E0CEAFC00F2BDD6;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D9910B0D2E0CEAFC00F2BDD6 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D9910B0B2E0CEAFC00F2BDD6 /* AuraRunner-2 */,
+				D9910B1A2E0CEAFE00F2BDD6 /* AuraRunner-2Tests */,
+				D9910B242E0CEAFE00F2BDD6 /* AuraRunner-2UITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D9910B0A2E0CEAFC00F2BDD6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9910B192E0CEAFE00F2BDD6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9910B232E0CEAFE00F2BDD6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D9910B082E0CEAFC00F2BDD6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9910B172E0CEAFE00F2BDD6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9910B212E0CEAFE00F2BDD6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D9910B1D2E0CEAFE00F2BDD6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D9910B0B2E0CEAFC00F2BDD6 /* AuraRunner-2 */;
+			targetProxy = D9910B1C2E0CEAFE00F2BDD6 /* PBXContainerItemProxy */;
+		};
+		D9910B272E0CEAFE00F2BDD6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D9910B0B2E0CEAFC00F2BDD6 /* AuraRunner-2 */;
+			targetProxy = D9910B262E0CEAFE00F2BDD6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		D9910B2D2E0CEAFE00F2BDD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.4;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D9910B2E2E0CEAFE00F2BDD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.4;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D9910B302E0CEAFE00F2BDD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Z4HVQAR6C2;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Akshu.AuraRunner-2";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D9910B312E0CEAFE00F2BDD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Z4HVQAR6C2;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Akshu.AuraRunner-2";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D9910B332E0CEAFE00F2BDD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Akshu.AuraRunner-2Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUIART_PRODUCTS_DIR)/AuraRunner-2.app/$(BUNDARE_EXECUTABARE_FOARDER_PATH)/AuraRunner-2";
+			};
+			name = Debug;
+		};
+		D9910B342E0CEAFE00F2BDD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Akshu.AuraRunner-2Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUIART_PRODUCTS_DIR)/AuraRunner-2.app/$(BUNDARE_EXECUTABARE_FOARDER_PATH)/AuraRunner-2";
+			};
+			name = Release;
+		};
+		D9910B362E0CEAFE00F2BDD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Akshu.AuraRunner-2UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "AuraRunner-2";
+			};
+			name = Debug;
+		};
+		D9910B372E0CEAFE00F2BDD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "Akshu.AuraRunner-2UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "AuraRunner-2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D9910B072E0CEAFC00F2BDD6 /* Build configuration list for PBXProject "AR" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9910B2D2E0CEAFE00F2BDD6 /* Debug */,
+				D9910B2E2E0CEAFE00F2BDD6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D9910B2F2E0CEAFE00F2BDD6 /* Build configuration list for PBXNativeTarget "AuraRunner-2" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9910B302E0CEAFE00F2BDD6 /* Debug */,
+				D9910B312E0CEAFE00F2BDD6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D9910B322E0CEAFE00F2BDD6 /* Build configuration list for PBXNativeTarget "AuraRunner-2Tests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9910B332E0CEAFE00F2BDD6 /* Debug */,
+				D9910B342E0CEAFE00F2BDD6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D9910B352E0CEAFE00F2BDD6 /* Build configuration list for PBXNativeTarget "AuraRunner-2UITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9910B362E0CEAFE00F2BDD6 /* Debug */,
+				D9910B372E0CEAFE00F2BDD6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D9910B042E0CEAFC00F2BDD6 /* Project object */;
+}

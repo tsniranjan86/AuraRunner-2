@@ -1,0 +1,985 @@
+//
+//  GameScene.swift
+//  Aura Runner
+//
+
+import SceneKit
+import UIKit
+import Combine
+
+enum GameState {
+    case running, bossBattle
+}
+
+enum PowerUpType: String {
+    case points, screenClear, health, freeze, shield, rapidFire
+}
+
+class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, ObservableObject {
+    
+    @Published var score = 0
+    @Published var playerHealth = 3
+    @Published var currentLevel = 1
+    @Published var isBossActive = false
+    @Published var bossHealthPercentage: Float = 0.0
+    @Published var respawnsLeft = 3
+    
+    let gameOverPublisher = PassthroughSubject<Void, Never>()
+    let newHighScorePublisher = PassthroughSubject<Void, Never>()
+    let levelUpPublisher = PassthroughSubject<Void, Never>()
+
+    private var playerNode: SCNNode!
+    private var cameraNode: SCNNode!
+    private var smokeNode: SCNNode?
+    private var shieldNode: SCNNode?
+    private var bossNode: SCNNode?
+    
+    private var isShielded = false
+    private var isRapidFireActive = false
+    private var gameState: GameState = .running
+    private var maxBossHealth = 0
+    private var currentBossHealth = 0
+    private var laserHits = 0
+    
+    private var lastPowerUpSpawnTime: TimeInterval = 0
+    
+    private var playerSpeed: Float { 8.5 + Float(currentLevel - 1) * 1.5 }
+    private var currentLane: Int = 0
+    private let laneWidth: Float = 3.0
+    private var isGamePlaying = true
+    
+    private var activeFloorSegments: [SCNNode] = []
+    private var activeObstacles: [SCNNode] = []
+    private var activeAuras: [SCNNode] = []
+    private var activePowerUps: [SCNNode] = []
+    private var activePlayerLasers: [SCNNode] = []
+    private var activeEnemyLasers: [SCNNode] = []
+    private var activeBillboards: [SCNNode] = []
+    
+    private let floorSegmentLength: Float = 50.0
+    private var lastFloorSegmentZPosition: Float = 0.0
+    
+    override init() {
+        super.init()
+        rootNode.childNodes.forEach { $0.removeFromParentNode() }
+        physicsWorld.contactDelegate = self
+        setupBackground()
+        setupCamera()
+        setupLighting()
+        setupPlayer()
+        setupInitialFloor()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    // MARK: - Game Loop
+    func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        if !isGamePlaying { return }
+        
+        if gameState == .running {
+            playerNode.position.z -= playerSpeed * Float(1.0 / 60.0)
+            cameraNode.position.z = playerNode.position.z + 15
+        }
+        
+        if gameState == .bossBattle {
+            for powerUp in activePowerUps {
+                powerUp.position.z += playerSpeed * Float(1.0 / 60.0)
+            }
+            if time > lastPowerUpSpawnTime + 5.0 {
+                spawnBossBattlePowerUp()
+                lastPowerUpSpawnTime = time
+            }
+        }
+        
+        manageWorldGeneration()
+    }
+    
+    // MARK: - Physics Contact Delegate
+    func physicsWorld(_ world: SCNPhysicsWorld, didBegin contact: SCNPhysicsContact) {
+        guard let physicsBodyA = contact.nodeA.physicsBody, let physicsBodyB = contact.nodeB.physicsBody else { return }
+        let contactMask = physicsBodyA.categoryBitMask | physicsBodyB.categoryBitMask
+
+        switch contactMask {
+        case PhysicsCategory.player | PhysicsCategory.obstacle:
+            handlePlayerHit(isCrash: true)
+        case PhysicsCategory.player | PhysicsCategory.boss:
+             handlePlayerHit(isCrash: true)
+        case PhysicsCategory.player | PhysicsCategory.enemyLaser:
+            let laserNode = (physicsBodyA.categoryBitMask == PhysicsCategory.enemyLaser) ? contact.nodeA : contact.nodeB
+            laserNode.removeFromParentNode()
+            handlePlayerHit(isCrash: false)
+        case PhysicsCategory.player | PhysicsCategory.aura:
+            let auraNode = (physicsBodyA.categoryBitMask == PhysicsCategory.aura) ? contact.nodeA : contact.nodeB
+            collectAura(auraNode)
+        case PhysicsCategory.player | PhysicsCategory.powerUp:
+            let powerUpNode = (physicsBodyA.categoryBitMask == PhysicsCategory.powerUp) ? contact.nodeA : contact.nodeB
+            collectPowerUp(powerUpNode)
+        case PhysicsCategory.playerLaser | PhysicsCategory.obstacle:
+            let obstacleNode = (physicsBodyA.categoryBitMask == PhysicsCategory.obstacle) ? contact.nodeA : contact.nodeB
+            let laserNode = (physicsBodyA.categoryBitMask == PhysicsCategory.playerLaser) ? contact.nodeA : contact.nodeB
+            laserHitObstacle(laser: laserNode, obstacle: obstacleNode)
+        case PhysicsCategory.playerLaser | PhysicsCategory.boss:
+            let laserNode = (physicsBodyA.categoryBitMask == PhysicsCategory.playerLaser) ? contact.nodeA : contact.nodeB
+            laserHitBoss(laser: laserNode)
+        default:
+            break
+        }
+    }
+    
+    // MARK: - Game State & Player Damage
+    private func handlePlayerHit(isCrash: Bool) {
+        guard isGamePlaying, !isShielded else { return }
+        
+        if isCrash {
+            gameOver()
+            return
+        }
+        
+        laserHits += 1
+        
+        if laserHits >= 3 {
+            laserHits = 0
+            
+            if smokeNode == nil {
+                smokeNode = createSmokeEffect()
+                playerNode.addChildNode(smokeNode!)
+            }
+            
+            DispatchQueue.main.async {
+                self.playerHealth = max(0, self.playerHealth - 1)
+                
+                let smokeBirthRate = CGFloat(150 * (3 - self.playerHealth))
+                self.smokeNode?.particleSystems?.first?.birthRate = smokeBirthRate
+                
+                if self.playerHealth <= 0 {
+                    self.gameOver()
+                }
+            }
+        }
+    }
+
+    private func gameOver() {
+        guard isGamePlaying else { return }
+        isGamePlaying = false
+        createExplosion(at: playerNode.position)
+        playerNode.runAction(SCNAction.fadeOut(duration: 0.1))
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            if self.respawnsLeft > 0 {
+                self.gameOverPublisher.send()
+            } else if HighScoreManager.isHighScore(self.score) {
+                self.newHighScorePublisher.send()
+            } else {
+                self.gameOverPublisher.send()
+            }
+        }
+    }
+    
+    private func laserHitBoss(laser: SCNNode) {
+        laser.removeFromParentNode()
+        currentBossHealth -= 1
+        DispatchQueue.main.async {
+            self.bossHealthPercentage = Float(self.currentBossHealth) / Float(self.maxBossHealth)
+        }
+        
+        if currentBossHealth <= 0 {
+            defeatBoss()
+        }
+    }
+
+    private func defeatBoss() {
+        guard let boss = bossNode else { return }
+        createExplosion(at: boss.position)
+        boss.removeFromParentNode()
+        bossNode = nil
+        
+        updateScore(by: 100 * currentLevel, isBossBonus: true)
+        
+        DispatchQueue.main.async {
+            self.currentLevel += 1
+            self.levelUpPublisher.send()
+            self.isBossActive = false
+        }
+        gameState = .running
+    }
+    
+    private func laserHitObstacle(laser: SCNNode, obstacle: SCNNode) {
+        createExplosion(at: obstacle.position)
+        laser.removeFromParentNode()
+        obstacle.removeFromParentNode()
+        updateScore(by: currentLevel * 10)
+    }
+
+    func restartGame() {
+        DispatchQueue.main.async {
+            self.score = 0
+            self.playerHealth = 3
+            self.currentLevel = 1
+            self.respawnsLeft = 3
+        }
+        currentLane = 0
+        lastFloorSegmentZPosition = 0
+        
+        rootNode.childNodes.forEach { node in
+            if node.name != "player" && node.name != "camera" {
+                node.removeFromParentNode()
+            }
+        }
+        
+        activeFloorSegments.removeAll()
+        activeObstacles.removeAll()
+        activeAuras.removeAll()
+        activePowerUps.removeAll()
+        activePlayerLasers.removeAll()
+        activeEnemyLasers.removeAll()
+        activeBillboards.removeAll()
+        
+        smokeNode?.removeFromParentNode(); smokeNode = nil
+        shieldNode?.removeFromParentNode(); shieldNode = nil
+        isShielded = false
+        isRapidFireActive = false
+        playerNode.removeAction(forKey: "rapidFireTimer")
+        bossNode = nil
+        isBossActive = false
+        gameState = .running
+
+        playerNode.position = SCNVector3(x: 0, y: 0.5, z: 0)
+        playerNode.opacity = 1.0
+        playerNode.eulerAngles = SCNVector3(0, 0, 0)
+        
+        setupInitialFloor()
+        isGamePlaying = true
+    }
+    
+    func respawnPlayer() {
+        guard respawnsLeft > 0 else { return }
+        DispatchQueue.main.async {
+            self.respawnsLeft -= 1
+            self.playerHealth = 3
+            self.laserHits = 0
+        }
+        
+        playerNode.position.z += 10
+        playerNode.opacity = 1.0
+        playerNode.runAction(SCNAction.fadeIn(duration: 0.5))
+        isGamePlaying = true
+        smokeNode?.particleSystems?.first?.birthRate = 0
+    }
+
+    // MARK: - Collectibles and Power-ups
+    private func collectAura(_ auraNode: SCNNode) {
+        guard auraNode.parent != nil else { return }
+        updateScore(by: currentLevel)
+        CustomizationManager.addOrbs(1)
+        
+        let collectAction = SCNAction.sequence([
+            SCNAction.scale(to: 1.5, duration: 0.1),
+            SCNAction.fadeOpacity(to: 0, duration: 0.1),
+            SCNAction.removeFromParentNode()
+        ])
+        auraNode.runAction(collectAction)
+    }
+    
+    private func collectPowerUp(_ powerUpNode: SCNNode) {
+        guard powerUpNode.parent != nil, let typeName = powerUpNode.name, let type = PowerUpType(rawValue: typeName) else { return }
+        
+        switch type {
+        case .points:
+            updateScore(by: 20)
+        case .screenClear:
+            let obstaclesToDestroy = activeObstacles
+            activeObstacles.removeAll()
+            for obstacle in obstaclesToDestroy {
+                createExplosion(at: obstacle.position)
+                obstacle.removeFromParentNode()
+                updateScore(by: currentLevel * 10)
+            }
+        case .health:
+            DispatchQueue.main.async {
+                self.playerHealth = min(3, self.playerHealth + 1)
+                let smokeBirthRate = CGFloat(150 * (3 - self.playerHealth))
+                self.smokeNode?.particleSystems?.first?.birthRate = smokeBirthRate
+            }
+        case .shield:
+            guard !isShielded else { break }
+            isShielded = true
+            shieldNode = SCNNode(geometry: SCNSphere(radius: 1.8))
+            shieldNode!.geometry?.firstMaterial?.diffuse.contents = UIColor.blue.withAlphaComponent(0.3)
+            let brandNode = createBrandTextNode(brand: "Titan Shields")
+            brandNode.position.y = 1.2
+            shieldNode!.addChildNode(brandNode)
+            playerNode.addChildNode(shieldNode!)
+            
+            let waitAction = SCNAction.wait(duration: 10.0)
+            let fadeOutAction = SCNAction.fadeOut(duration: 0.5)
+            let removeAction = SCNAction.removeFromParentNode()
+            let sequence = SCNAction.sequence([waitAction, fadeOutAction, removeAction])
+            shieldNode?.runAction(sequence) {
+                self.isShielded = false
+                self.shieldNode = nil
+            }
+            
+        case .freeze:
+            let allEnemies = activeObstacles + activeEnemyLasers
+            allEnemies.forEach { $0.isPaused = true }
+            
+            let unfreezeAction = SCNAction.run { _ in
+                allEnemies.forEach { $0.isPaused = false }
+            }
+            let sequence = SCNAction.sequence([SCNAction.wait(duration: 10.0), unfreezeAction])
+            rootNode.runAction(sequence)
+        
+        case .rapidFire:
+            playerNode.removeAction(forKey: "rapidFireTimer")
+            isRapidFireActive = true
+            
+            let waitAction = SCNAction.wait(duration: 10.0)
+            let endRapidFireAction = SCNAction.run { [weak self] _ in
+                self?.isRapidFireActive = false
+            }
+            playerNode.runAction(.sequence([waitAction, endRapidFireAction]), forKey: "rapidFireTimer")
+        }
+        
+        powerUpNode.removeFromParentNode()
+    }
+    
+    private func scoreThresholdForNextLevel() -> Int {
+        switch currentLevel {
+        case 1: return 100
+        case 2: return 300
+        default: return 300 + (currentLevel - 2) * 750
+        }
+    }
+
+    private func updateScore(by points: Int, isBossBonus: Bool = false) {
+        DispatchQueue.main.async {
+            if self.gameState == .running && !isBossBonus {
+                let scoreNeeded = self.scoreThresholdForNextLevel()
+                let previousScore = self.score
+                self.score += points
+                
+                if previousScore < scoreNeeded && self.score >= scoreNeeded {
+                    if self.currentLevel % 2 == 0 {
+                        self.startBossBattle()
+                    } else {
+                        self.currentLevel += 1
+                        self.levelUpPublisher.send()
+                    }
+                }
+            } else {
+                self.score += points
+            }
+        }
+    }
+
+    private func startBossBattle() {
+        gameState = .bossBattle
+        maxBossHealth = 10 * currentLevel
+        currentBossHealth = maxBossHealth
+        
+        bossNode = createBossNode(level: currentLevel)
+        bossNode!.position = SCNVector3(x: 0, y: 0.5, z: playerNode.position.z - 40)
+        rootNode.addChildNode(bossNode!)
+        
+        let waitAction = SCNAction.wait(duration: 2.0 - Double(currentLevel) * 0.2)
+        let shootAction = SCNAction.run { [weak self] _ in
+            guard let self = self, let boss = self.bossNode else { return }
+            self.fireEnemyLaser(from: boss)
+        }
+        bossNode?.runAction(.repeatForever(.sequence([waitAction, shootAction])))
+        
+        DispatchQueue.main.async {
+            self.isBossActive = true
+            self.bossHealthPercentage = 1.0
+        }
+    }
+
+    // MARK: - Procedural Generation & Cleanup
+    private func manageWorldGeneration() {
+        if gameState == .running && playerNode.position.z < lastFloorSegmentZPosition + floorSegmentLength { spawnFloorSegment() }
+        cleanup(nodes: &activeFloorSegments)
+        cleanup(nodes: &activeObstacles)
+        cleanup(nodes: &activeAuras)
+        cleanup(nodes: &activePowerUps)
+        cleanup(nodes: &activePlayerLasers)
+        cleanup(nodes: &activeEnemyLasers)
+        cleanup(nodes: &activeBillboards)
+    }
+    
+    private func cleanup<T: SCNNode>(nodes: inout [T]) {
+        if let first = nodes.first, first.presentation.worldPosition.z > playerNode.presentation.worldPosition.z + 50 {
+            first.removeFromParentNode()
+            nodes.removeFirst()
+        }
+    }
+
+    private func spawnFloorSegment() {
+        let floorGeometry = SCNPlane(width: 12, height: CGFloat(floorSegmentLength))
+        let material = SCNMaterial(); material.diffuse.contents = UIColor.black.withAlphaComponent(0.8)
+        floorGeometry.materials = [material]
+        let floorNode = SCNNode(geometry: floorGeometry); floorNode.position = SCNVector3(x: 0, y: -0.5, z: lastFloorSegmentZPosition)
+        floorNode.eulerAngles.x = -.pi / 2
+        rootNode.addChildNode(floorNode)
+        activeFloorSegments.append(floorNode)
+        spawnObstacles(on: floorNode)
+        spawnAuras(on: floorNode)
+        spawnPowerUp(on: floorNode)
+        spawnBillboard(on: floorNode)
+        lastFloorSegmentZPosition -= floorSegmentLength
+    }
+    
+    private func spawnObstacles(on floorNode: SCNNode) {
+        guard gameState == .running else { return }
+        let numberOfSpawns = min(5, 2 + currentLevel)
+        for _ in 1...numberOfSpawns {
+            if Int.random(in: 1...3) == 1 {
+                let obstacleNode = createEnemyJetNode()
+                let lane = [-1, 0, 1].randomElement()!
+                obstacleNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 0.5, z: floorNode.position.z - (Float.random(in: 5...45)))
+                let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 2.8, height: 1.0, length: 2.5, chamferRadius: 0.0), options: nil)
+                let physicsBody = SCNPhysicsBody(type: .static, shape: physicsShape)
+                physicsBody.categoryBitMask = PhysicsCategory.obstacle
+                physicsBody.contactTestBitMask = PhysicsCategory.player | PhysicsCategory.playerLaser
+                obstacleNode.physicsBody = physicsBody
+                let waitAction = SCNAction.wait(duration: max(1.0, 2.5 - Double(currentLevel) * 0.5), withRange: 1.0)
+                let shootAction = SCNAction.run { [weak self, weak obstacleNode] _ in
+                    guard let self = self, let node = obstacleNode else { return }
+                    self.fireEnemyLaser(from: node)
+                }
+                obstacleNode.runAction(.repeatForever(.sequence([waitAction, shootAction])))
+                rootNode.addChildNode(obstacleNode)
+                activeObstacles.append(obstacleNode)
+            }
+        }
+    }
+    
+    private func spawnAuras(on floorNode: SCNNode) {
+        guard gameState == .running else { return }
+        for _ in 1...3 {
+            let auraNode = SCNNode(geometry: SCNSphere(radius: 0.5)); auraNode.name = "aura"
+            let material = SCNMaterial(); material.emission.contents = UIColor.yellow
+            auraNode.geometry?.materials = [material]
+            let lane = [-1, 0, 1].randomElement()!
+            auraNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 0.5, z: floorNode.position.z - Float.random(in: 0...floorSegmentLength))
+            let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
+            physicsBody.categoryBitMask = PhysicsCategory.aura
+            physicsBody.contactTestBitMask = PhysicsCategory.player
+            auraNode.physicsBody = physicsBody
+            rootNode.addChildNode(auraNode); activeAuras.append(auraNode)
+        }
+    }
+    
+    private func spawnPowerUp(on floorNode: SCNNode) {
+        if gameState == .running && Int.random(in: 1...100) <= 15 {
+            let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire]
+            let type = powerUpTypes.randomElement()!
+            let powerUpNode = createPowerUpNode(type: type)
+            
+            let lane = [-1, 0, 1].randomElement()!
+            powerUpNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 1.0, z: floorNode.position.z - Float.random(in: 10...40))
+            
+            let physicsBody = SCNPhysicsBody(type: .kinematic, shape: SCNPhysicsShape(geometry: SCNSphere(radius: 0.8), options: nil))
+            physicsBody.categoryBitMask = PhysicsCategory.powerUp
+            physicsBody.contactTestBitMask = PhysicsCategory.player
+            powerUpNode.physicsBody = physicsBody
+            
+            rootNode.addChildNode(powerUpNode)
+            activePowerUps.append(powerUpNode)
+        }
+    }
+    
+    private func spawnBossBattlePowerUp() {
+        if Int.random(in: 1...100) <= 25 { // Higher chance during boss battle
+            let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire]
+            let type = powerUpTypes.randomElement()!
+            let powerUpNode = createPowerUpNode(type: type)
+            
+            let lane = [-1, 0, 1].randomElement()!
+            powerUpNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 1.0, z: playerNode.position.z - 60)
+            
+            let physicsBody = SCNPhysicsBody(type: .kinematic, shape: SCNPhysicsShape(geometry: SCNSphere(radius: 0.8), options: nil))
+            physicsBody.categoryBitMask = PhysicsCategory.powerUp
+            physicsBody.contactTestBitMask = PhysicsCategory.player
+            powerUpNode.physicsBody = physicsBody
+            
+            rootNode.addChildNode(powerUpNode)
+            activePowerUps.append(powerUpNode)
+        }
+    }
+    
+    private func spawnBillboard(on floorNode: SCNNode) {
+        if Int.random(in: 1...4) == 1 { // 25% chance to spawn a billboard
+            let billboardNode = createBillboardNode()
+            let side: Float = Bool.random() ? -15 : 15 // Left or right side
+            billboardNode.position = SCNVector3(x: side, y: 5, z: floorNode.position.z - (floorSegmentLength / 2))
+            
+            rootNode.addChildNode(billboardNode)
+            activeBillboards.append(billboardNode)
+        }
+    }
+    
+    private func setupInitialFloor() { for _ in 0..<4 { spawnFloorSegment() } }
+    
+    // MARK: - Shooting & Effects
+    func firePlayerLaser() {
+        guard isGamePlaying else { return }
+        
+        if isRapidFireActive {
+            for i in 0..<3 {
+                let waitAction = SCNAction.wait(duration: TimeInterval(i) * 0.1)
+                let shootAction = SCNAction.run { [weak self] _ in
+                    self?.spawnSinglePlayerLaser()
+                }
+                playerNode.runAction(.sequence([waitAction, shootAction]))
+            }
+        } else {
+            spawnSinglePlayerLaser()
+        }
+    }
+    
+    private func spawnSinglePlayerLaser() {
+        let laser = SCNNode(geometry: SCNCapsule(capRadius: 0.05, height: 1.0))
+        laser.geometry?.firstMaterial?.diffuse.contents = CustomizationManager.loadLaserColor().color
+        laser.geometry?.firstMaterial?.emission.contents = CustomizationManager.loadLaserColor().color
+        laser.eulerAngles.x = .pi / 2
+        laser.position = playerNode.position
+        
+        let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
+        physicsBody.categoryBitMask = PhysicsCategory.playerLaser
+        physicsBody.contactTestBitMask = PhysicsCategory.obstacle | PhysicsCategory.boss
+        laser.physicsBody = physicsBody
+        
+        let moveAction = SCNAction.moveBy(x: 0, y: 0, z: -100, duration: 2)
+        let removeAction = SCNAction.removeFromParentNode()
+        laser.runAction(.sequence([moveAction, removeAction]))
+        
+        rootNode.addChildNode(laser)
+        activePlayerLasers.append(laser)
+    }
+
+    private func fireEnemyLaser(from enemyNode: SCNNode) {
+        guard isGamePlaying, enemyNode.parent != nil else { return }
+
+        let laser = SCNNode(geometry: SCNCapsule(capRadius: 0.05, height: 1.0))
+        laser.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        laser.geometry?.firstMaterial?.emission.contents = UIColor.red
+        laser.eulerAngles.x = .pi / 2
+        
+        var startPosition = enemyNode.position
+        if enemyNode.name == "boss" {
+            startPosition.y = playerNode.position.y
+        }
+        laser.position = startPosition
+        
+        let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
+        physicsBody.categoryBitMask = PhysicsCategory.enemyLaser
+        physicsBody.contactTestBitMask = PhysicsCategory.player
+        laser.physicsBody = physicsBody
+
+        let moveAction = SCNAction.moveBy(x: 0, y: 0, z: 100, duration: 3)
+        let removeAction = SCNAction.removeFromParentNode()
+        laser.runAction(.sequence([moveAction, removeAction]))
+
+        rootNode.addChildNode(laser)
+        activeEnemyLasers.append(laser)
+    }
+    
+    private func createExplosion(at position: SCNVector3) {
+        let explosion = SCNParticleSystem(named: "Explosion.scnp", inDirectory: nil) ?? SCNParticleSystem()
+        explosion.particleImage = UIImage(systemName: "sparkle")
+        explosion.birthRate = 5000; explosion.particleLifeSpan = 0.2; explosion.particleLifeSpanVariation = 0.1
+        explosion.particleSize = 0.5; explosion.particleSizeVariation = 0.3; explosion.particleColor = .orange
+        explosion.particleColorVariation = SCNVector4(0.3, 0.3, 0.3, 0.2); explosion.emitterShape = SCNSphere(radius: 0.5)
+        explosion.birthLocation = .surface; explosion.particleVelocity = 10; explosion.isAffectedByGravity = false
+        
+        let explosionNode = SCNNode(); explosionNode.position = position
+        explosionNode.addParticleSystem(explosion)
+        rootNode.addChildNode(explosionNode)
+    }
+    
+    private func createSmokeEffect() -> SCNNode {
+        let smoke = SCNParticleSystem()
+        smoke.particleImage = UIImage(systemName: "cloud.fill")
+        smoke.birthRate = 0
+        smoke.particleSize = 0.8
+        smoke.particleSizeVariation = 0.4
+        smoke.particleColor = UIColor.lightGray.withAlphaComponent(0.4)
+        smoke.particleLifeSpan = 2.5
+        smoke.spreadingAngle = 60
+        smoke.particleVelocity = 1.0
+        
+        let smokeNode = SCNNode()
+        smokeNode.addParticleSystem(smoke)
+        smokeNode.position = SCNVector3(0, 0, -1.5)
+        return smokeNode
+    }
+
+    // MARK: - Swipe Controls & Player Model
+    func swipeLeft() {
+        if !isGamePlaying || currentLane <= -1 { return }
+        currentLane -= 1
+        
+        let moveAction = SCNAction.moveBy(x: CGFloat(-laneWidth), y: 0, z: 0, duration: 0.2)
+        let rollAction = SCNAction.rotateBy(x: 0, y: 0, z: .pi / 4, duration: 0.1)
+        let unrollAction = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
+        let rollSequence = SCNAction.sequence([rollAction, .wait(duration: 0.2), unrollAction])
+        
+        playerNode.runAction(moveAction)
+        playerNode.runAction(rollSequence)
+    }
+    
+    func swipeRight() {
+        if !isGamePlaying || currentLane >= 1 { return }
+        currentLane += 1
+        
+        let moveAction = SCNAction.moveBy(x: CGFloat(laneWidth), y: 0, z: 0, duration: 0.2)
+        let rollAction = SCNAction.rotateBy(x: 0, y: 0, z: -.pi / 4, duration: 0.1)
+        let unrollAction = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
+        let rollSequence = SCNAction.sequence([rollAction, .wait(duration: 0.2), unrollAction])
+        
+        playerNode.runAction(moveAction)
+        playerNode.runAction(rollSequence)
+    }
+    
+    func swipeUp() {
+        if !isGamePlaying || playerNode.action(forKey: "jump") != nil { return }
+        
+        let currentRoll = CGFloat(playerNode.eulerAngles.z)
+        let pitchUp = SCNAction.rotateTo(x: .pi / 6, y: 0, z: currentRoll, duration: 0.2)
+        let pitchDown = SCNAction.rotateTo(x: 0, y: 0, z: currentRoll, duration: 0.4)
+        let pitchSequence = SCNAction.sequence([pitchUp, .wait(duration: 0.2), pitchDown])
+
+        let jumpUp = SCNAction.moveBy(x: 0, y: 3, z: 0, duration: 0.3); jumpUp.timingMode = .easeOut
+        let jumpDown = SCNAction.moveBy(x: 0, y: -3, z: 0, duration: 0.4); jumpDown.timingMode = .easeIn
+        
+        playerNode.runAction(SCNAction.group([pitchSequence, SCNAction.sequence([jumpUp, jumpDown])]), forKey: "jump")
+    }
+    
+    func swipeDown() {
+        if !isGamePlaying { return }
+        let scaleDown = SCNAction.scale(to: 0.5, duration: 0.2)
+        let scaleUp = SCNAction.scale(to: 1.0, duration: 0.2)
+        playerNode.runAction(SCNAction.sequence([scaleDown, scaleUp]))
+    }
+    
+    // MARK: - Scene & Model Creation
+    private func setupBackground() {
+        let stars = SCNParticleSystem(); stars.particleImage = UIImage(systemName: "sparkle"); stars.birthRate = 200
+        stars.particleSize = 0.05; stars.particleSizeVariation = 0.03; stars.particleLifeSpan = 10
+        stars.particleLifeSpanVariation = 5
+        stars.particleColorVariation = SCNVector4(0.3, 0.3, 0.6, 0.0)
+        stars.particleColor = .white
+        stars.emitterShape = SCNBox(width: 200, height: 1, length: 200, chamferRadius: 0)
+        let starsNode = SCNNode(); starsNode.addParticleSystem(stars)
+        starsNode.position = SCNVector3(x: 0, y: 50, z: -100)
+        rootNode.addChildNode(starsNode)
+        
+        background.contents = UIColor.black
+        for _ in 0..<30 {
+            let constellation = createConstellationNode()
+            constellation.position = SCNVector3(Float.random(in: -100...100), Float.random(in: -50...50), Float.random(in: -250 ... -150))
+            constellation.eulerAngles = SCNVector3(Float.random(in: 0...Float.pi), Float.random(in: 0...Float.pi), Float.random(in: 0...Float.pi))
+            rootNode.addChildNode(constellation)
+        }
+    }
+    
+    private func createConstellationImage() -> UIImage {
+        let size = CGSize(width: 256, height: 256)
+        UIGraphicsBeginImageContextWithOptions(size, false, 0)
+        let context = UIGraphicsGetCurrentContext()!
+        
+        let randomColor = UIColor(hue: CGFloat.random(in: 0.5...0.8), saturation: 0.6, brightness: 1.0, alpha: 0.8)
+        context.setStrokeColor(randomColor.cgColor)
+        context.setLineWidth(1.5)
+        
+        let starCount = Int.random(in: 4...7)
+        var points: [CGPoint] = []
+        for _ in 0..<starCount {
+            points.append(CGPoint(x: Int.random(in: 20...236), y: Int.random(in: 20...236)))
+        }
+        
+        for i in 0..<points.count - 1 {
+            context.move(to: points[i])
+            context.addLine(to: points[i+1])
+        }
+        context.strokePath()
+        
+        for point in points {
+            let starSize = CGFloat.random(in: 3...6)
+            context.setFillColor(randomColor.withAlphaComponent(0.9).cgColor)
+            context.fillEllipse(in: CGRect(x: point.x - starSize/2, y: point.y - starSize/2, width: starSize, height: starSize))
+        }
+        
+        let image = UIGraphicsGetImageFromCurrentImageContext()!
+        UIGraphicsEndImageContext()
+        return image
+    }
+
+    private func createConstellationNode() -> SCNNode {
+        let image = createConstellationImage()
+        let plane = SCNPlane(width: 30, height: 30)
+        let material = SCNMaterial()
+        material.diffuse.contents = image
+        material.emission.contents = image
+        material.isDoubleSided = true
+        material.blendMode = .add
+        plane.materials = [material]
+        return SCNNode(geometry: plane)
+    }
+    
+    private func createBillboardNode() -> SCNNode {
+        let brandNames = ["Galaxy Gulp", "Stardust Snacks", "Rocket Fizz", "Comet Cleats"]
+        let brandName = brandNames.randomElement()!
+        
+        let billboardNode = SCNNode()
+        
+        let text = SCNText(string: brandName, extrusionDepth: 0.5)
+        text.font = UIFont(name: "AvenirNext-Heavy", size: 4)
+        text.containerFrame = CGRect(origin: .zero, size: CGSize(width: 20, height: 5))
+        text.alignmentMode = CATextLayerAlignmentMode.center.rawValue
+        
+        let textWrapperNode = SCNNode(geometry: text)
+        let (min, max) = textWrapperNode.boundingBox
+        textWrapperNode.position.x -= (max.x - min.x) / 2
+        textWrapperNode.position.y -= (max.y - min.y) / 2
+
+        let textMaterial = SCNMaterial()
+        textMaterial.emission.contents = UIColor.white
+        text.materials = [textMaterial]
+        
+        let panel = SCNPlane(width: 25, height: 8)
+        let panelMaterial = SCNMaterial()
+        panelMaterial.diffuse.contents = UIColor.blue.withAlphaComponent(0.2)
+        panelMaterial.emission.contents = UIColor.blue
+        panelMaterial.emission.intensity = 0.4
+        panelMaterial.blendMode = .add
+        panel.materials = [panelMaterial]
+        let panelNode = SCNNode(geometry: panel)
+        
+        billboardNode.addChildNode(panelNode)
+        billboardNode.addChildNode(textWrapperNode)
+        
+        return billboardNode
+    }
+    
+    private func setupCamera() {
+        cameraNode = SCNNode(); cameraNode.camera = SCNCamera()
+        cameraNode.position = SCNVector3(x: 0, y: 5, z: 15)
+        cameraNode.name = "camera" // Assign name
+        rootNode.addChildNode(cameraNode)
+    }
+    
+    private func setupLighting() {
+        let omniLightNode = SCNNode(); omniLightNode.light = SCNLight(); omniLightNode.light!.type = .omni
+        omniLightNode.position = SCNVector3(x: 0, y: 10, z: 10)
+        rootNode.addChildNode(omniLightNode)
+        
+        let ambientLightNode = SCNNode(); ambientLightNode.light = SCNLight(); ambientLightNode.light!.type = .ambient
+        ambientLightNode.light!.color = UIColor.darkGray
+        rootNode.addChildNode(ambientLightNode)
+    }
+    
+    private func createPlayerNode(model: JetModel, skin: JetSkin) -> SCNNode {
+        switch model {
+        case .standard:
+            return createStandardJet(skin: skin)
+        case .interceptor:
+            return createInterceptorJet(skin: skin)
+        }
+    }
+    
+    private func createStandardJet(skin: JetSkin) -> SCNNode {
+        let jet = SCNNode()
+
+        let fuselage = SCNNode(geometry: SCNCylinder(radius: 0.4, height: 2.5))
+        fuselage.eulerAngles.x = .pi / 2
+        fuselage.geometry?.firstMaterial?.diffuse.contents = skin.color
+        jet.addChildNode(fuselage)
+        
+        let cockpit = SCNNode(geometry: SCNSphere(radius: 0.5))
+        cockpit.position = SCNVector3(x: 0, y: 0.1, z: 0.9)
+        cockpit.geometry?.firstMaterial?.diffuse.contents = UIColor.cyan.withAlphaComponent(0.7)
+        jet.addChildNode(cockpit)
+        
+        let wing = SCNNode(geometry: SCNBox(width: 3.0, height: 0.1, length: 1.0, chamferRadius: 0.05))
+        wing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
+        jet.addChildNode(wing)
+        
+        let tail = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.5, chamferRadius: 0.02))
+        tail.position = SCNVector3(x: 0, y: 0.5, z: -1.0)
+        tail.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
+        jet.addChildNode(tail)
+
+        let flame = SCNParticleSystem()
+        flame.particleImage = UIImage(systemName: "flame.fill")
+        flame.birthRate = 500
+        flame.particleSize = 0.2
+        flame.particleLifeSpan = 0.1
+        flame.particleColor = .orange
+        flame.emitterShape = SCNSphere(radius: 0.1)
+        let flameNode = SCNNode()
+        flameNode.position = SCNVector3(x: 0, y: 0, z: -1.5)
+        flameNode.addParticleSystem(flame)
+        jet.addChildNode(flameNode)
+        
+        return jet
+    }
+
+    private func createInterceptorJet(skin: JetSkin) -> SCNNode {
+        let jet = SCNNode()
+
+        let fuselage = SCNNode(geometry: SCNBox(width: 0.8, height: 0.6, length: 3.0, chamferRadius: 0.2))
+        fuselage.geometry?.firstMaterial?.diffuse.contents = skin.color
+        jet.addChildNode(fuselage)
+        
+        let cockpit = SCNNode(geometry: SCNPyramid(width: 0.8, height: 0.5, length: 0.8))
+        cockpit.eulerAngles.x = .pi / 2
+        cockpit.position = SCNVector3(x: 0, y: 0.2, z: 1.2)
+        cockpit.geometry?.firstMaterial?.diffuse.contents = UIColor.cyan.withAlphaComponent(0.7)
+        jet.addChildNode(cockpit)
+        
+        let wing1 = SCNNode(geometry: SCNBox(width: 1.5, height: 0.1, length: 1.5, chamferRadius: 0.05))
+        wing1.eulerAngles.y = -.pi / 6
+        wing1.position = SCNVector3(x: -1.0, y: 0, z: 0)
+        wing1.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
+        jet.addChildNode(wing1)
+        
+        let wing2 = SCNNode(geometry: SCNBox(width: 1.5, height: 0.1, length: 1.5, chamferRadius: 0.05))
+        wing2.eulerAngles.y = .pi / 6
+        wing2.position = SCNVector3(x: 1.0, y: 0, z: 0)
+        wing2.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
+        jet.addChildNode(wing2)
+
+        let flame = SCNParticleSystem()
+        flame.particleImage = UIImage(systemName: "flame.fill")
+        flame.birthRate = 500
+        flame.particleSize = 0.2
+        flame.particleLifeSpan = 0.1
+        flame.particleColor = .orange
+        flame.emitterShape = SCNSphere(radius: 0.1)
+        let flameNode = SCNNode()
+        flameNode.position = SCNVector3(x: 0, y: 0, z: -1.5)
+        flameNode.addParticleSystem(flame)
+        jet.addChildNode(flameNode)
+        
+        return jet
+    }
+    
+    private func createEnemyJetNode() -> SCNNode {
+        let enemyJet = SCNNode()
+        
+        let fuselage = SCNNode(geometry: SCNCylinder(radius: 0.3, height: 2.0))
+        fuselage.eulerAngles.x = .pi / 2
+        fuselage.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 1.0)
+        enemyJet.addChildNode(fuselage)
+        
+        let cockpit = SCNNode(geometry: SCNSphere(radius: 0.4))
+        cockpit.position = SCNVector3(x: 0, y: 0.1, z: 0.7)
+        cockpit.geometry?.firstMaterial?.diffuse.contents = UIColor.red.withAlphaComponent(0.8)
+        enemyJet.addChildNode(cockpit)
+        
+        let wing = SCNNode(geometry: SCNBox(width: 2.5, height: 0.1, length: 0.8, chamferRadius: 0.05))
+        wing.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.3, green: 0.3, blue: 0.3, alpha: 1.0)
+        enemyJet.addChildNode(wing)
+        
+        let tail = SCNNode(geometry: SCNBox(width: 0.1, height: 0.6, length: 0.4, chamferRadius: 0.02))
+        tail.position = SCNVector3(x: 0, y: 0.4, z: -0.8)
+        tail.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.3, green: 0.3, blue: 0.3, alpha: 1.0)
+        enemyJet.addChildNode(tail)
+        
+        return enemyJet
+    }
+    
+    private func createBossNode(level: Int) -> SCNNode {
+        let boss = createEnemyJetNode()
+        let scale = 1.5 + CGFloat(level - 1) * 0.2
+        boss.scale = SCNVector3(scale, scale, scale)
+        boss.name = "boss"
+        
+        let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 2.8 * scale, height: 1.0 * scale, length: 2.5 * scale, chamferRadius: 0.0), options: nil)
+        let physicsBody = SCNPhysicsBody(type: .static, shape: physicsShape)
+        physicsBody.categoryBitMask = PhysicsCategory.boss
+        physicsBody.contactTestBitMask = PhysicsCategory.player | PhysicsCategory.playerLaser
+        boss.physicsBody = physicsBody
+        
+        return boss
+    }
+    
+    private func createPowerUpNode(type: PowerUpType) -> SCNNode {
+        let powerUpNode = SCNNode()
+        powerUpNode.name = type.rawValue
+        
+        let visualNode: SCNNode
+        switch type {
+        case .points:
+            visualNode = SCNNode(geometry: SCNTorus(ringRadius: 0.5, pipeRadius: 0.1))
+            visualNode.geometry?.firstMaterial?.diffuse.contents = UIColor.yellow
+            visualNode.geometry?.firstMaterial?.emission.contents = UIColor.yellow
+        case .screenClear:
+            visualNode = SCNNode(geometry: SCNSphere(radius: 0.4))
+            visualNode.geometry?.firstMaterial?.diffuse.contents = UIColor.purple
+            visualNode.geometry?.firstMaterial?.emission.contents = UIColor.purple
+            visualNode.runAction(.repeatForever(.sequence([.scale(to: 1.2, duration: 0.5), .scale(to: 1.0, duration: 0.5)])))
+        case .health:
+            let heart = SCNNode()
+            let box1 = SCNNode(geometry: SCNBox(width: 0.8, height: 0.8, length: 0.2, chamferRadius: 0.1))
+            box1.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+            box1.geometry?.firstMaterial?.emission.contents = UIColor.red
+            let box2 = SCNNode(geometry: SCNBox(width: 0.8, height: 0.8, length: 0.2, chamferRadius: 0.1))
+            box2.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+            box2.geometry?.firstMaterial?.emission.contents = UIColor.red
+            box2.eulerAngles.z = .pi / 4
+            heart.addChildNode(box1)
+            heart.addChildNode(box2)
+            visualNode = heart
+        case .shield:
+            visualNode = SCNNode(geometry: SCNSphere(radius: 0.5))
+            visualNode.geometry?.firstMaterial?.diffuse.contents = UIColor.blue.withAlphaComponent(0.8)
+            visualNode.geometry?.firstMaterial?.emission.contents = UIColor.blue
+        case .freeze:
+            visualNode = SCNNode(geometry: SCNBox(width: 0.8, height: 0.8, length: 0.8, chamferRadius: 0.2))
+            visualNode.geometry?.firstMaterial?.diffuse.contents = UIColor.cyan.withAlphaComponent(0.9)
+            visualNode.geometry?.firstMaterial?.emission.contents = UIColor.cyan
+            for i in 1...2 {
+                let arm = SCNNode(geometry: SCNBox(width: 0.2, height: 1.5, length: 0.2, chamferRadius: 0.0))
+                arm.geometry?.firstMaterial?.diffuse.contents = UIColor.cyan.withAlphaComponent(0.9)
+                arm.geometry?.firstMaterial?.emission.contents = UIColor.cyan
+                arm.eulerAngles.z = .pi / 2 * Float(i)
+                visualNode.addChildNode(arm)
+            }
+        case .rapidFire:
+            visualNode = SCNNode()
+            let brandNode = createBrandTextNode(brand: "Blaze-Away!")
+            brandNode.position.y = 0.5
+            visualNode.addChildNode(brandNode)
+            for i in 0..<3 {
+                let laser = SCNNode(geometry: SCNCapsule(capRadius: 0.08, height: 0.5))
+                laser.geometry?.firstMaterial?.diffuse.contents = UIColor.orange
+                laser.geometry?.firstMaterial?.emission.contents = UIColor.orange
+                laser.position.x = Float(i) * 0.3 - 0.3
+                visualNode.addChildNode(laser)
+            }
+        }
+        
+        powerUpNode.addChildNode(visualNode)
+        powerUpNode.runAction(.repeatForever(.rotateBy(x: 0, y: 1, z: 0, duration: 1.5)))
+        return powerUpNode
+    }
+    
+    private func setupPlayer() {
+        playerNode = createPlayerNode(model: CustomizationManager.loadJetModel(), skin: CustomizationManager.loadJetSkin())
+        playerNode.name = "player" // Assign name
+        playerNode.position = SCNVector3(x: 0, y: 0.5, z: 0)
+        
+        let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 2.8, height: 1.0, length: 2.5, chamferRadius: 0.0), options: nil)
+        let physicsBody = SCNPhysicsBody(type: .kinematic, shape: physicsShape)
+        physicsBody.categoryBitMask = PhysicsCategory.player
+        physicsBody.contactTestBitMask = PhysicsCategory.obstacle | PhysicsCategory.aura | PhysicsCategory.enemyLaser | PhysicsCategory.powerUp | PhysicsCategory.boss
+        playerNode.physicsBody = physicsBody
+        
+        rootNode.addChildNode(playerNode)
+    }
+}
+
