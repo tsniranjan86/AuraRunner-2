@@ -79,3 +79,40 @@ enum LaserColor: String, CaseIterable, Codable {
     }
 }
 
+enum JetManeuver: String, CaseIterable, Codable {
+    case barrelRoll = "Barrel Roll"
+    case flip = "Flip"
+    case loop = "Loop"
+    case hammerhead = "Hammerhead"
+
+    var displayName: String {
+        return self.rawValue
+    }
+
+    var abilityDescription: String {
+        switch self {
+        case .barrelRoll:
+            return "A classic evasive roll."
+        case .flip:
+            return "A quick backflip."
+        case .loop:
+            return "A full vertical loop."
+        case .hammerhead:
+            return "A stall and pivot maneuver."
+        }
+    }
+
+    var cost: Int {
+        switch self {
+        case .barrelRoll:
+            return 250
+        case .flip:
+            return 300
+        case .loop:
+            return 400
+        case .hammerhead:
+            return 500
+        }
+    }
+}
+

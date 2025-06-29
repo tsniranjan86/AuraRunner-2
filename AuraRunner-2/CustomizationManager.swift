@@ -21,6 +21,8 @@ struct CustomizationManager {
     static let unlockedModelsKey = "unlockedModels"
     static let unlockedSkinsKey = "unlockedSkins"
     static let unlockedLaserColorsKey = "unlockedLaserColors"
+    static let selectedManeuverKey = "selectedManeuver"
+    static let unlockedManeuversKey = "unlockedManeuvers"
     
     // Orb Management
     static func loadOrbCount() -> Int {
@@ -144,6 +146,43 @@ struct CustomizationManager {
                 UserDefaults.standard.set(data, forKey: unlockedLaserColorsKey)
             } catch {
                 print("Failed to encode unlocked laser colors")
+            }
+        }
+    }
+    
+    // Jet Maneuver
+    static func loadSelectedManeuver() -> JetManeuver? {
+        if let rawValue = UserDefaults.standard.string(forKey: selectedManeuverKey) {
+            return JetManeuver(rawValue: rawValue)
+        }
+        return nil
+    }
+
+    static func saveSelectedManeuver(_ maneuver: JetManeuver?) {
+        UserDefaults.standard.set(maneuver?.rawValue, forKey: selectedManeuverKey)
+    }
+
+    static func loadUnlockedManeuvers() -> [JetManeuver] {
+        if let data = UserDefaults.standard.data(forKey: unlockedManeuversKey) {
+            do {
+                return try JSONDecoder().decode([JetManeuver].self, from: data)
+            } catch {
+                print("Failed to decode unlocked maneuvers")
+            }
+        }
+        return [] // No maneuvers unlocked by default
+    }
+
+    static func purchaseManeuver(_ maneuver: JetManeuver) {
+        var unlocked = loadUnlockedManeuvers()
+        if !unlocked.contains(maneuver) && loadOrbCount() >= maneuver.cost {
+            spendOrbs(maneuver.cost)
+            unlocked.append(maneuver)
+            do {
+                let data = try JSONEncoder().encode(unlocked)
+                UserDefaults.standard.set(data, forKey: unlockedManeuversKey)
+            } catch {
+                 print("Failed to encode unlocked maneuvers")
             }
         }
     }

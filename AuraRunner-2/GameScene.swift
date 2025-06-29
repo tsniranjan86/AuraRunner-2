@@ -671,17 +671,25 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     }
     
     func swipeUp() {
-        if !isGamePlaying || playerNode.action(forKey: "jump") != nil { return }
-        
-        let currentRoll = CGFloat(playerNode.eulerAngles.z)
-        let pitchUp = SCNAction.rotateTo(x: .pi / 6, y: 0, z: currentRoll, duration: 0.2)
-        let pitchDown = SCNAction.rotateTo(x: 0, y: 0, z: currentRoll, duration: 0.4)
-        let pitchSequence = SCNAction.sequence([pitchUp, .wait(duration: 0.2), pitchDown])
+        if !isGamePlaying || playerNode.action(forKey: "maneuver") != nil { return }
 
-        let jumpUp = SCNAction.moveBy(x: 0, y: 3, z: 0, duration: 0.3); jumpUp.timingMode = .easeOut
-        let jumpDown = SCNAction.moveBy(x: 0, y: -3, z: 0, duration: 0.4); jumpDown.timingMode = .easeIn
-        
-        playerNode.runAction(SCNAction.group([pitchSequence, SCNAction.sequence([jumpUp, jumpDown])]), forKey: "jump")
+        let selectedManeuver = CustomizationManager.loadSelectedManeuver()
+        var action = SCNAction()
+
+        switch selectedManeuver {
+        case .barrelRoll:
+            action = barrelRollAction()
+        case .flip:
+            action = flipAction()
+        case .loop:
+            action = loopAction()
+        case .hammerhead:
+            action = hammerheadAction()
+        default:
+            action = defaultJumpAction()
+        }
+
+        playerNode.runAction(action, forKey: "maneuver")
     }
     
     func swipeDown() {
@@ -1091,6 +1099,65 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         }
 
         enemyNode.runAction(SCNAction.repeatForever(SCNAction.sequence([wait, chooseMove])))
+    }
+    // MARK: - Maneuver Actions
+
+    private func defaultJumpAction() -> SCNAction {
+        let jumpUp = SCNAction.moveBy(x: 0, y: 3, z: 0, duration: 0.3)
+        jumpUp.timingMode = .easeOut
+        let jumpDown = SCNAction.moveBy(x: 0, y: -3, z: 0, duration: 0.4)
+        jumpDown.timingMode = .easeIn
+        return SCNAction.sequence([jumpUp, jumpDown])
+    }
+
+    private func barrelRollAction() -> SCNAction {
+        let roll = SCNAction.rotateBy(x: 0, y: 0, z: .pi * 2, duration: 0.5)
+        return roll
+    }
+
+    private func flipAction() -> SCNAction {
+        let jumpHeight: CGFloat = 3.0
+        let jumpDuration: TimeInterval = 0.4
+
+        let jumpUp = SCNAction.moveBy(x: 0, y: jumpHeight, z: 0, duration: jumpDuration / 2)
+        jumpUp.timingMode = .easeOut
+        let jumpDown = SCNAction.moveBy(x: 0, y: -jumpHeight, z: 0, duration: jumpDuration / 2)
+        jumpDown.timingMode = .easeIn
+
+        let flip = SCNAction.rotateBy(x: .pi * 2, y: 0, z: 0, duration: jumpDuration)
+
+        return SCNAction.group([flip, SCNAction.sequence([jumpUp, jumpDown])])
+    }
+
+    private func loopAction() -> SCNAction {
+        let forwardMove: CGFloat = -15.0
+        let loopHeight: CGFloat = 8.0
+        let duration: TimeInterval = 1.0
+
+        let halfLoopUp = SCNAction.move(by: SCNVector3(0, loopHeight, forwardMove / 2), duration: duration / 2)
+        halfLoopUp.timingMode = .easeInEaseOut
+        let halfLoopDown = SCNAction.move(by: SCNVector3(0, -loopHeight, forwardMove / 2), duration: duration / 2)
+        halfLoopDown.timingMode = .easeInEaseOut
+
+        let loopMove = SCNAction.sequence([halfLoopUp, halfLoopDown])
+        let pitch = SCNAction.rotateBy(x: .pi * 2, y: 0, z: 0, duration: duration)
+
+        return SCNAction.group([loopMove, pitch])
+    }
+
+    private func hammerheadAction() -> SCNAction {
+        let stallHeight: CGFloat = 10.0
+        let duration: TimeInterval = 1.5
+
+        let stallUp = SCNAction.moveBy(x: 0, y: stallHeight, z: 0, duration: duration / 2)
+        stallUp.timingMode = .easeOut
+
+        let pivot = SCNAction.rotateTo(x: 0, y: .pi, z: 0, duration: duration / 3)
+
+        let dive = SCNAction.moveBy(x: 0, y: -stallHeight, z: 0, duration: duration / 2)
+        dive.timingMode = .easeIn
+
+        return SCNAction.sequence([stallUp, pivot, dive])
     }
 }
 

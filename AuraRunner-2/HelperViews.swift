@@ -183,6 +183,9 @@ struct CustomizeView: View {
     @State private var unlockedModels: [JetModel] = CustomizationManager.loadUnlockedModels()
     @State private var unlockedSkins: [JetSkin] = CustomizationManager.loadUnlockedSkins()
     @State private var unlockedLaserColors: [LaserColor] = CustomizationManager.loadUnlockedLaserColors()
+    
+    @State private var selectedManeuver: JetManeuver? = CustomizationManager.loadSelectedManeuver()
+    @State private var unlockedManeuvers: [JetManeuver] = CustomizationManager.loadUnlockedManeuvers()
 
     var body: some View {
         ZStack {
@@ -278,6 +281,40 @@ struct CustomizeView: View {
                                     PurchaseButton(cost: 200, orbs: orbCount) {
                                         CustomizationManager.purchaseLaserColor(color, cost: 200)
                                         unlockedLaserColors = CustomizationManager.loadUnlockedLaserColors()
+                                        orbCount = CustomizationManager.loadOrbCount()
+                                    }
+                                }
+                            }
+                        }
+                        
+                        // Jet Maneuvers
+                        Text("Maneuvers").font(.title).foregroundColor(.white)
+                        ForEach(JetManeuver.allCases, id: \.self) { maneuver in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(maneuver.displayName)
+                                        .font(.headline)
+                                        .foregroundColor(.white)
+                                    Text(maneuver.abilityDescription)
+                                        .font(.caption)
+                                        .foregroundColor(.white.opacity(0.8))
+                                }
+
+                                Spacer()
+
+                                if unlockedManeuvers.contains(maneuver) {
+                                    Button(action: {
+                                        selectedManeuver = maneuver
+                                        CustomizationManager.saveSelectedManeuver(maneuver)
+                                    }) {
+                                        Text(selectedManeuver == maneuver ? "Selected" : "Select")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(selectedManeuver == maneuver)
+                                } else {
+                                    PurchaseButton(cost: maneuver.cost, orbs: orbCount) {
+                                        CustomizationManager.purchaseManeuver(maneuver)
+                                        unlockedManeuvers = CustomizationManager.loadUnlockedManeuvers()
                                         orbCount = CustomizationManager.loadOrbCount()
                                     }
                                 }
