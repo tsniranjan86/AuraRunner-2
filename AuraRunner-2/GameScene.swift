@@ -968,6 +968,17 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         return powerUpNode
     }
     
+    private func createBrandTextNode(brand: String) -> SCNNode {
+        let text = SCNText(string: brand, extrusionDepth: 0.2)
+        text.font = UIFont(name: "AvenirNext-Bold", size: 1)
+        text.alignmentMode = CATextLayerAlignmentMode.center.rawValue
+        let textNode = SCNNode(geometry: text)
+        let (min, max) = textNode.boundingBox
+        textNode.pivot = SCNMatrix4MakeTranslation((max.x - min.x) / 2 + min.x, (max.y - min.y) / 2 + min.y, 0)
+        textNode.scale = SCNVector3(0.5, 0.5, 0.5)
+        return textNode
+    }
+
     private func setupPlayer() {
         playerNode = createPlayerNode(model: CustomizationManager.loadJetModel(), skin: CustomizationManager.loadJetSkin())
         playerNode.name = "player" // Assign name
@@ -982,4 +993,3 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         rootNode.addChildNode(playerNode)
     }
 }
-
