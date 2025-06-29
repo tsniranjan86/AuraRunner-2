@@ -13,6 +13,11 @@
 
 import Foundation
 
+// --- TEST FLAG ---
+// Set to true for unlimited orbs, false for normal gameplay.
+let isTesting = true
+// -----------------
+
 struct CustomizationManager {
     static let orbCountKey = "orbCount"
     static let jetModelKey = "jetModel"
@@ -24,8 +29,11 @@ struct CustomizationManager {
     static let selectedManeuverKey = "selectedManeuver"
     static let unlockedManeuversKey = "unlockedManeuvers"
     
-    // Orb Management
+    // Orb Management - Has a testing God mode for orb count
     static func loadOrbCount() -> Int {
+        if isTesting {
+            return 999999 // Return a large number for testing
+        }
         return UserDefaults.standard.integer(forKey: orbCountKey)
     }
     

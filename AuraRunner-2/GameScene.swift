@@ -43,7 +43,14 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     private var lastPowerUpSpawnTime: TimeInterval = 0
     
-    private var playerSpeed: Float { 8.5 + Float(currentLevel - 1) * 1.5 }
+    private var playerSpeed: Float {
+        var baseSpeed: Float = 8.5
+        let selectedModel = CustomizationManager.loadJetModel()
+        if selectedModel == .interceptor || selectedModel == .f3 {
+            baseSpeed += 1.5 // Speed boost for interceptor and F3
+        }
+        return baseSpeed + Float(currentLevel - 1) * 1.5
+    }
     private var currentLane: Int = 0
     private let laneWidth: Float = 3.0
     private var isGamePlaying = true
@@ -552,36 +559,52 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     // MARK: - Shooting & Effects
     func firePlayerLaser() {
         guard isGamePlaying else { return }
-        
+
+        let selectedModel = CustomizationManager.loadJetModel()
+        let isF3 = selectedModel == .f3
+
+        let fireAction = SCNAction.run { [weak self] _ in
+            guard let self = self else { return }
+
+            if isF3 {
+                // Triple shot for F3
+                self.spawnSinglePlayerLaser(at: self.playerNode.position) // Center
+                self.spawnSinglePlayerLaser(at: self.playerNode.position, offset: SCNVector3(-1.5, 0, 0)) // Left wing
+                self.spawnSinglePlayerLaser(at: self.playerNode.position, offset: SCNVector3(1.5, 0, 0))  // Right wing
+            } else {
+                // Standard single shot
+                self.spawnSinglePlayerLaser(at: self.playerNode.position)
+            }
+        }
+
         if isRapidFireActive {
+            // Run the fire action multiple times for rapid fire
             for i in 0..<3 {
                 let waitAction = SCNAction.wait(duration: TimeInterval(i) * 0.1)
-                let shootAction = SCNAction.run { [weak self] _ in
-                    self?.spawnSinglePlayerLaser()
-                }
-                playerNode.runAction(.sequence([waitAction, shootAction]))
+                playerNode.runAction(.sequence([waitAction, fireAction]))
             }
         } else {
-            spawnSinglePlayerLaser()
+            // Run the fire action once
+            playerNode.runAction(fireAction)
         }
     }
     
-    private func spawnSinglePlayerLaser() {
+    private func spawnSinglePlayerLaser(at position: SCNVector3, offset: SCNVector3 = .init()) {
         let laser = SCNNode(geometry: SCNCapsule(capRadius: 0.05, height: 1.0))
         laser.geometry?.firstMaterial?.diffuse.contents = CustomizationManager.loadLaserColor().color
         laser.geometry?.firstMaterial?.emission.contents = CustomizationManager.loadLaserColor().color
         laser.eulerAngles.x = .pi / 2
-        laser.position = playerNode.position
-        
+        laser.position = SCNVector3(position.x + offset.x, position.y + offset.y, position.z + offset.z)
+
         let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
         physicsBody.categoryBitMask = PhysicsCategory.playerLaser
         physicsBody.contactTestBitMask = PhysicsCategory.obstacle | PhysicsCategory.boss
         laser.physicsBody = physicsBody
-        
+
         let moveAction = SCNAction.moveBy(x: 0, y: 0, z: -100, duration: 2)
         let removeAction = SCNAction.removeFromParentNode()
         laser.runAction(.sequence([moveAction, removeAction]))
-        
+
         rootNode.addChildNode(laser)
         activePlayerLasers.append(laser)
     }
@@ -826,6 +849,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             return createStandardJet(skin: skin) // Or a new goliath model
         case .stealth:
             return createInterceptorJet(skin: skin) // Or a new stealth model
+        case .f3:
+            return createF3Jet(skin: skin) // F3 model with multipkle firing ability
         }
     }
     
@@ -903,6 +928,63 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         flameNode.addParticleSystem(flame)
         jet.addChildNode(flameNode)
         
+        return jet
+    }
+    
+    private func createF3Jet(skin: JetSkin) -> SCNNode {
+        let jet = SCNNode()
+
+        // Main body
+        let fuselage = SCNNode(geometry: SCNBox(width: 1.0, height: 0.7, length: 3.5, chamferRadius: 0.2))
+        fuselage.geometry?.firstMaterial?.diffuse.contents = skin.color
+        jet.addChildNode(fuselage)
+
+        // Arrow-head cockpit
+        let cockpit = SCNNode(geometry: SCNPyramid(width: 1.0, height: 0.6, length: 1.2))
+        cockpit.eulerAngles.x = .pi / 2
+        cockpit.position = SCNVector3(x: 0, y: 0.25, z: 1.4)
+        cockpit.geometry?.firstMaterial?.diffuse.contents = UIColor.cyan.withAlphaComponent(0.8)
+        jet.addChildNode(cockpit)
+
+        // Swept-back wings
+        let leftWing = SCNNode(geometry: SCNBox(width: 2.0, height: 0.1, length: 1.5, chamferRadius: 0.05))
+        leftWing.eulerAngles.y = .pi / 5
+        leftWing.position = SCNVector3(x: -1.2, y: 0, z: 0.5)
+        leftWing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        jet.addChildNode(leftWing)
+
+        let rightWing = SCNNode(geometry: SCNBox(width: 2.0, height: 0.1, length: 1.5, chamferRadius: 0.05))
+        rightWing.eulerAngles.y = -.pi / 5
+        rightWing.position = SCNVector3(x: 1.2, y: 0, z: 0.5)
+        rightWing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        jet.addChildNode(rightWing)
+
+        // Twin tail fins
+        let tail1 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
+        tail1.position = SCNVector3(x: -0.3, y: 0.45, z: -1.5)
+        tail1.eulerAngles.y = -.pi / 12
+        tail1.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        jet.addChildNode(tail1)
+
+        let tail2 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
+        tail2.position = SCNVector3(x: 0.3, y: 0.45, z: -1.5)
+        tail2.eulerAngles.y = .pi / 12
+        tail2.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        jet.addChildNode(tail2)
+
+        // Engine flame
+        let flame = SCNParticleSystem()
+        flame.particleImage = UIImage(systemName: "flame.fill")
+        flame.birthRate = 800
+        flame.particleSize = 0.25
+        flame.particleLifeSpan = 0.1
+        flame.particleColor = .orange
+        flame.emitterShape = SCNSphere(radius: 0.15)
+        let flameNode = SCNNode()
+        flameNode.position = SCNVector3(x: 0, y: 0, z: -2.0)
+        flameNode.addParticleSystem(flame)
+        jet.addChildNode(flameNode)
+
         return jet
     }
     

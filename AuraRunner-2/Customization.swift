@@ -11,6 +11,7 @@ enum JetModel: String, CaseIterable, Codable {
     case interceptor = "Interceptor"
     case goliath = "Goliath"
     case stealth = "Stealth"
+    case f3 = "F3"
 
     var displayName: String {
         return self.rawValue
@@ -26,6 +27,8 @@ enum JetModel: String, CaseIterable, Codable {
             return "Starts with an extra heart."
         case .stealth:
             return "More difficult for enemies to target."
+        case .f3:
+            return "Interceptor speed with a triple-shot laser."
         }
     }
 
@@ -39,6 +42,8 @@ enum JetModel: String, CaseIterable, Codable {
             return 750
         case .stealth:
             return 1000
+        case .f3:
+            return 1250
         }
     }
 }
