@@ -35,6 +35,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     private var bossNode: SCNNode?
     
     private var isShielded = false
+    private var isInvincible = false // Add this new flag
     private var isRapidFireActive = false
     private var gameState: GameState = .running
     private var maxBossHealth = 0
@@ -113,7 +114,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         switch contactMask {
         case PhysicsCategory.player | PhysicsCategory.obstacle:
-            handlePlayerHit(isCrash: true)
+            let obstacleNode = (physicsBodyA.categoryBitMask == PhysicsCategory.obstacle) ? contact.nodeA : contact.nodeB
+            handlePlayerHit(isCrash: true, nodeToDestroy: obstacleNode)
         case PhysicsCategory.player | PhysicsCategory.boss:
              handlePlayerHit(isCrash: true)
         case PhysicsCategory.player | PhysicsCategory.enemyLaser:
@@ -139,36 +141,57 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     }
     
     // MARK: - Game State & Player Damage
-    private func handlePlayerHit(isCrash: Bool) {
-        guard isGamePlaying, !isShielded else { return }
-        
-        if isCrash {
-            gameOver()
-            return
+    // --- Start of Corrected Code ---
+    private func handlePlayerHit(isCrash: Bool, nodeToDestroy: SCNNode? = nil) {
+        guard isGamePlaying, !isShielded, !isInvincible else { return }
+
+        // Make the player invincible for a short time to prevent multiple hits
+        isInvincible = true
+        let waitAction = SCNAction.wait(duration: 0.5)
+        let makeVulnerableAction = SCNAction.run { [weak self] _ in
+            self?.isInvincible = false
         }
-        
-        laserHits += 1
-        
-        if laserHits >= 3 {
-            laserHits = 0
-            
-            if smokeNode == nil {
-                smokeNode = createSmokeEffect()
-                playerNode.addChildNode(smokeNode!)
-            }
-            
+        playerNode.runAction(SCNAction.sequence([waitAction, makeVulnerableAction]))
+
+        if let node = nodeToDestroy {
+            createExplosion(at: node.position)
+            node.removeFromParentNode()
+        }
+
+        if isCrash {
+            // Direct collision: lose one heart immediately.
             DispatchQueue.main.async {
                 self.playerHealth = max(0, self.playerHealth - 1)
-                
-                let smokeBirthRate = CGFloat(150 * (3 - self.playerHealth))
-                self.smokeNode?.particleSystems?.first?.birthRate = smokeBirthRate
-                
+                self.updateSmokeEffect()
                 if self.playerHealth <= 0 {
                     self.gameOver()
                 }
             }
+        } else {
+            // Laser hit: accumulate hits, lose a heart after 3 hits.
+            laserHits += 1
+            if laserHits >= 3 {
+                laserHits = 0
+                DispatchQueue.main.async {
+                    self.playerHealth = max(0, self.playerHealth - 1)
+                    self.updateSmokeEffect()
+                    if self.playerHealth <= 0 {
+                        self.gameOver()
+                    }
+                }
+            }
         }
     }
+    
+    private func updateSmokeEffect() {
+        if smokeNode == nil {
+            smokeNode = createSmokeEffect()
+            playerNode.addChildNode(smokeNode!)
+        }
+        let smokeBirthRate = CGFloat(150 * (3 - self.playerHealth))
+        self.smokeNode?.particleSystems?.first?.birthRate = smokeBirthRate
+    }
+    // --- End of Corrected Code ---
 
     private func gameOver() {
         guard isGamePlaying else { return }
@@ -253,6 +276,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         smokeNode?.removeFromParentNode(); smokeNode = nil
         shieldNode?.removeFromParentNode(); shieldNode = nil
         isShielded = false
+        isInvincible = false
         isRapidFireActive = false
         playerNode.removeAction(forKey: "rapidFireTimer")
         bossNode = nil
@@ -565,7 +589,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         let fireAction = SCNAction.run { [weak self] _ in
             guard let self = self else { return }
-
+            
             if isF3 {
                 // Triple shot for F3
                 self.spawnSinglePlayerLaser(at: self.playerNode.position) // Center
@@ -595,16 +619,16 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         laser.geometry?.firstMaterial?.emission.contents = CustomizationManager.loadLaserColor().color
         laser.eulerAngles.x = .pi / 2
         laser.position = SCNVector3(position.x + offset.x, position.y + offset.y, position.z + offset.z)
-
+        
         let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
         physicsBody.categoryBitMask = PhysicsCategory.playerLaser
         physicsBody.contactTestBitMask = PhysicsCategory.obstacle | PhysicsCategory.boss
         laser.physicsBody = physicsBody
-
+        
         let moveAction = SCNAction.moveBy(x: 0, y: 0, z: -100, duration: 2)
         let removeAction = SCNAction.removeFromParentNode()
         laser.runAction(.sequence([moveAction, removeAction]))
-
+        
         rootNode.addChildNode(laser)
         activePlayerLasers.append(laser)
     }
@@ -711,7 +735,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         default:
             action = defaultJumpAction()
         }
-
+        
         playerNode.runAction(action, forKey: "maneuver")
     }
     
@@ -850,7 +874,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         case .stealth:
             return createInterceptorJet(skin: skin) // Or a new stealth model
         case .f3:
-            return createF3Jet(skin: skin) // F3 model with multipkle firing ability
+            return createF3Jet(skin: skin)
         }
     }
     
@@ -958,14 +982,14 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         rightWing.position = SCNVector3(x: 1.2, y: 0, z: 0.5)
         rightWing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
         jet.addChildNode(rightWing)
-
+        
         // Twin tail fins
         let tail1 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
         tail1.position = SCNVector3(x: -0.3, y: 0.45, z: -1.5)
         tail1.eulerAngles.y = -.pi / 12
         tail1.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
         jet.addChildNode(tail1)
-
+        
         let tail2 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
         tail2.position = SCNVector3(x: 0.3, y: 0.45, z: -1.5)
         tail2.eulerAngles.y = .pi / 12
@@ -984,7 +1008,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         flameNode.position = SCNVector3(x: 0, y: 0, z: -2.0)
         flameNode.addParticleSystem(flame)
         jet.addChildNode(flameNode)
-
+        
         return jet
     }
     
@@ -1182,6 +1206,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         enemyNode.runAction(SCNAction.repeatForever(SCNAction.sequence([wait, chooseMove])))
     }
+
     // MARK: - Maneuver Actions
 
     private func defaultJumpAction() -> SCNAction {
@@ -1200,14 +1225,14 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     private func flipAction() -> SCNAction {
         let jumpHeight: CGFloat = 3.0
         let jumpDuration: TimeInterval = 0.4
-
+        
         let jumpUp = SCNAction.moveBy(x: 0, y: jumpHeight, z: 0, duration: jumpDuration / 2)
         jumpUp.timingMode = .easeOut
         let jumpDown = SCNAction.moveBy(x: 0, y: -jumpHeight, z: 0, duration: jumpDuration / 2)
         jumpDown.timingMode = .easeIn
-
+        
         let flip = SCNAction.rotateBy(x: .pi * 2, y: 0, z: 0, duration: jumpDuration)
-
+        
         return SCNAction.group([flip, SCNAction.sequence([jumpUp, jumpDown])])
     }
 
@@ -1223,7 +1248,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         let loopMove = SCNAction.sequence([halfLoopUp, halfLoopDown])
         let pitch = SCNAction.rotateBy(x: .pi * 2, y: 0, z: 0, duration: duration)
-
+        
         return SCNAction.group([loopMove, pitch])
     }
 
@@ -1233,13 +1258,12 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         let stallUp = SCNAction.moveBy(x: 0, y: stallHeight, z: 0, duration: duration / 2)
         stallUp.timingMode = .easeOut
-
+        
         let pivot = SCNAction.rotateTo(x: 0, y: .pi, z: 0, duration: duration / 3)
-
+        
         let dive = SCNAction.moveBy(x: 0, y: -stallHeight, z: 0, duration: duration / 2)
         dive.timingMode = .easeIn
 
         return SCNAction.sequence([stallUp, pivot, dive])
     }
 }
-
