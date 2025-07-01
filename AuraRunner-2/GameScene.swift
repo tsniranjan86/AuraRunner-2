@@ -960,7 +960,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         // Main body
         let fuselage = SCNNode(geometry: SCNBox(width: 1.0, height: 0.7, length: 3.5, chamferRadius: 0.2))
-        fuselage.geometry?.firstMaterial?.diffuse.contents = skin.color
+        fuselage.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.blue : skin.color
         jet.addChildNode(fuselage)
 
         // Arrow-head cockpit
@@ -974,26 +974,26 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         let leftWing = SCNNode(geometry: SCNBox(width: 2.0, height: 0.1, length: 1.5, chamferRadius: 0.05))
         leftWing.eulerAngles.y = .pi / 5
         leftWing.position = SCNVector3(x: -1.2, y: 0, z: 0.5)
-        leftWing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        leftWing.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.white : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(leftWing)
 
         let rightWing = SCNNode(geometry: SCNBox(width: 2.0, height: 0.1, length: 1.5, chamferRadius: 0.05))
         rightWing.eulerAngles.y = -.pi / 5
         rightWing.position = SCNVector3(x: 1.2, y: 0, z: 0.5)
-        rightWing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        rightWing.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.white : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(rightWing)
-        
+
         // Twin tail fins
         let tail1 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
         tail1.position = SCNVector3(x: -0.3, y: 0.45, z: -1.5)
         tail1.eulerAngles.y = -.pi / 12
-        tail1.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        tail1.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.red : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(tail1)
-        
+
         let tail2 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
         tail2.position = SCNVector3(x: 0.3, y: 0.45, z: -1.5)
         tail2.eulerAngles.y = .pi / 12
-        tail2.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.9)
+        tail2.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.red : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(tail2)
 
         // Engine flame
@@ -1008,7 +1008,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         flameNode.position = SCNVector3(x: 0, y: 0, z: -2.0)
         flameNode.addParticleSystem(flame)
         jet.addChildNode(flameNode)
-        
+
         return jet
     }
     

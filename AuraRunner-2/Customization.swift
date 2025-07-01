@@ -54,6 +54,7 @@ enum JetSkin: String, CaseIterable, Codable {
     case blue = "Blue"
     case green = "Green"
     case cyan = "Cyan"
+    case patriot = "Patriot"
     
     var color: UIColor {
         switch self {
@@ -62,6 +63,7 @@ enum JetSkin: String, CaseIterable, Codable {
         case .blue: return .blue
         case .green: return .green
         case .cyan: return .cyan
+        case .patriot: return .white
         }
     }
 }
@@ -72,6 +74,7 @@ enum LaserColor: String, CaseIterable, Codable {
     case pink = "Pink"
     case magenta = "Magenta"
     case cyan = "Cyan"
+    case freedom = "Freedom"
     
     var color: UIColor {
         switch self {
@@ -80,6 +83,7 @@ enum LaserColor: String, CaseIterable, Codable {
         case .pink: return .systemPink
         case .magenta: return .magenta
         case .cyan: return .cyan
+        case .freedom: return UIColor(red: 0.3, green: 0.8, blue: 1.0, alpha: 1.0)
         }
     }
 }
