@@ -694,25 +694,29 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     func swipeLeft() {
         if !isGamePlaying || currentLane <= -1 { return }
         currentLane -= 1
-        
+
+        animateControlSurfaces(roll: .pi / 8, yaw: -.pi / 10) // Animate surfaces
+
         let moveAction = SCNAction.moveBy(x: CGFloat(-laneWidth), y: 0, z: 0, duration: 0.2)
         let rollAction = SCNAction.rotateBy(x: 0, y: 0, z: .pi / 4, duration: 0.1)
         let unrollAction = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
         let rollSequence = SCNAction.sequence([rollAction, .wait(duration: 0.2), unrollAction])
-        
+
         playerNode.runAction(moveAction)
         playerNode.runAction(rollSequence)
     }
-    
+
     func swipeRight() {
         if !isGamePlaying || currentLane >= 1 { return }
         currentLane += 1
-        
+
+        animateControlSurfaces(roll: -.pi / 8, yaw: .pi / 10) // Animate surfaces
+
         let moveAction = SCNAction.moveBy(x: CGFloat(laneWidth), y: 0, z: 0, duration: 0.2)
         let rollAction = SCNAction.rotateBy(x: 0, y: 0, z: -.pi / 4, duration: 0.1)
         let unrollAction = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
         let rollSequence = SCNAction.sequence([rollAction, .wait(duration: 0.2), unrollAction])
-        
+
         playerNode.runAction(moveAction)
         playerNode.runAction(rollSequence)
     }
@@ -725,14 +729,19 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
         switch selectedManeuver {
         case .barrelRoll:
+            animateControlSurfaces(roll: .pi / 8) // Animate ailerons for a roll
             action = barrelRollAction()
         case .flip:
+            animateControlSurfaces(pitch: .pi / 6) // Animate elevators for a pitch up
             action = flipAction()
         case .loop:
+            animateControlSurfaces(pitch: .pi / 6) // Animate elevators for a pitch up
             action = loopAction()
         case .hammerhead:
+            animateControlSurfaces(pitch: .pi / 4, yaw: .pi / 8) // Animate for a sharp pull-up and yaw
             action = hammerheadAction()
         default:
+            animateControlSurfaces(pitch: .pi / 12) // A gentle pitch up for the jump
             action = defaultJumpAction()
         }
         
@@ -885,20 +894,42 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         fuselage.eulerAngles.x = .pi / 2
         fuselage.geometry?.firstMaterial?.diffuse.contents = skin.color
         jet.addChildNode(fuselage)
-        
+
         let cockpit = SCNNode(geometry: SCNSphere(radius: 0.5))
         cockpit.position = SCNVector3(x: 0, y: 0.1, z: 0.9)
         cockpit.geometry?.firstMaterial?.diffuse.contents = UIColor.cyan.withAlphaComponent(0.7)
         jet.addChildNode(cockpit)
-        
+
         let wing = SCNNode(geometry: SCNBox(width: 3.0, height: 0.1, length: 1.0, chamferRadius: 0.05))
         wing.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
         jet.addChildNode(wing)
-        
+
+        // --- Add Ailerons ---
+        let leftAileron = SCNNode(geometry: SCNBox(width: 0.8, height: 0.1, length: 0.4, chamferRadius: 0.02))
+        leftAileron.name = "leftAileron"
+        leftAileron.position = SCNVector3(x: -1.1, y: 0, z: -0.3)
+        leftAileron.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        wing.addChildNode(leftAileron)
+
+        let rightAileron = SCNNode(geometry: SCNBox(width: 0.8, height: 0.1, length: 0.4, chamferRadius: 0.02))
+        rightAileron.name = "rightAileron"
+        rightAileron.position = SCNVector3(x: 1.1, y: 0, z: -0.3)
+        rightAileron.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        wing.addChildNode(rightAileron)
+        // --------------------
+
         let tail = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.5, chamferRadius: 0.02))
         tail.position = SCNVector3(x: 0, y: 0.5, z: -1.0)
         tail.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
         jet.addChildNode(tail)
+
+        // --- Add Rudder ---
+        let rudder = SCNNode(geometry: SCNBox(width: 0.1, height: 0.4, length: 0.3, chamferRadius: 0.01))
+        rudder.name = "rudder"
+        rudder.position = SCNVector3(x: 0, y: 0.2, z: -0.1)
+        rudder.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        tail.addChildNode(rudder)
+        // ------------------
 
         let flame = SCNParticleSystem()
         flame.particleImage = UIImage(systemName: "flame.fill")
@@ -911,7 +942,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         flameNode.position = SCNVector3(x: 0, y: 0, z: -1.5)
         flameNode.addParticleSystem(flame)
         jet.addChildNode(flameNode)
-        
+
         return jet
     }
 
@@ -934,11 +965,35 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         wing1.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
         jet.addChildNode(wing1)
         
+        // --- Add Left Aileron ---
+        let leftAileron = SCNNode(geometry: SCNBox(width: 0.6, height: 0.1, length: 0.5, chamferRadius: 0.02))
+        leftAileron.name = "leftAileron"
+        leftAileron.position = SCNVector3(x: -0.4, y: 0, z: -0.5)
+        leftAileron.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        wing1.addChildNode(leftAileron)
+        // ------------------------
+
         let wing2 = SCNNode(geometry: SCNBox(width: 1.5, height: 0.1, length: 1.5, chamferRadius: 0.05))
         wing2.eulerAngles.y = .pi / 6
         wing2.position = SCNVector3(x: 1.0, y: 0, z: 0)
         wing2.geometry?.firstMaterial?.diffuse.contents = skin.color.withAlphaComponent(0.8)
         jet.addChildNode(wing2)
+
+        // --- Add Right Aileron ---
+        let rightAileron = SCNNode(geometry: SCNBox(width: 0.6, height: 0.1, length: 0.5, chamferRadius: 0.02))
+        rightAileron.name = "rightAileron"
+        rightAileron.position = SCNVector3(x: 0.4, y: 0, z: -0.5)
+        rightAileron.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        wing2.addChildNode(rightAileron)
+        // -------------------------
+
+        // --- Add Rudder to Fuselage (as Interceptor has no main tail) ---
+        let rudder = SCNNode(geometry: SCNBox(width: 0.1, height: 0.4, length: 0.3, chamferRadius: 0.01))
+        rudder.name = "rudder"
+        rudder.position = SCNVector3(x: 0, y: 0.4, z: -1.4)
+        rudder.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        fuselage.addChildNode(rudder)
+        // ----------------------------------------------------------------
 
         let flame = SCNParticleSystem()
         flame.particleImage = UIImage(systemName: "flame.fill")
@@ -977,24 +1032,56 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         leftWing.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.white : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(leftWing)
 
+        // --- Add Left Aileron ---
+        let leftAileron = SCNNode(geometry: SCNBox(width: 0.8, height: 0.1, length: 0.5, chamferRadius: 0.02))
+        leftAileron.name = "leftAileron"
+        leftAileron.position = SCNVector3(x: -0.5, y: 0, z: -0.5)
+        leftAileron.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        leftWing.addChildNode(leftAileron)
+        // ------------------------
+
         let rightWing = SCNNode(geometry: SCNBox(width: 2.0, height: 0.1, length: 1.5, chamferRadius: 0.05))
         rightWing.eulerAngles.y = -.pi / 5
         rightWing.position = SCNVector3(x: 1.2, y: 0, z: 0.5)
         rightWing.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.white : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(rightWing)
 
+        // --- Add Right Aileron ---
+        let rightAileron = SCNNode(geometry: SCNBox(width: 0.8, height: 0.1, length: 0.5, chamferRadius: 0.02))
+        rightAileron.name = "rightAileron"
+        rightAileron.position = SCNVector3(x: 0.5, y: 0, z: -0.5)
+        rightAileron.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        rightWing.addChildNode(rightAileron)
+        // -------------------------
+        
         // Twin tail fins
         let tail1 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
         tail1.position = SCNVector3(x: -0.3, y: 0.45, z: -1.5)
         tail1.eulerAngles.y = -.pi / 12
         tail1.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.red : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(tail1)
+        
+        // --- Add Rudder to Left Tail Fin ---
+        let rudder1 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.4, length: 0.4, chamferRadius: 0.01))
+        rudder1.name = "rudder" // The animation function will find all nodes with this name
+        rudder1.position = SCNVector3(x: 0, y: 0.2, z: -0.2)
+        rudder1.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        tail1.addChildNode(rudder1)
+        // -----------------------------------
 
         let tail2 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.8, length: 0.8, chamferRadius: 0.02))
         tail2.position = SCNVector3(x: 0.3, y: 0.45, z: -1.5)
         tail2.eulerAngles.y = .pi / 12
         tail2.geometry?.firstMaterial?.diffuse.contents = (skin == .patriot) ? UIColor.red : skin.color.withAlphaComponent(0.9)
         jet.addChildNode(tail2)
+
+        // --- Add Rudder to Right Tail Fin ---
+        let rudder2 = SCNNode(geometry: SCNBox(width: 0.1, height: 0.4, length: 0.4, chamferRadius: 0.01))
+        rudder2.name = "rudder" // The animation function will find all nodes with this name
+        rudder2.position = SCNVector3(x: 0, y: 0.2, z: -0.2)
+        rudder2.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        tail2.addChildNode(rudder2)
+        // ------------------------------------
 
         // Engine flame
         let flame = SCNParticleSystem()
@@ -1008,7 +1095,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         flameNode.position = SCNVector3(x: 0, y: 0, z: -2.0)
         flameNode.addParticleSystem(flame)
         jet.addChildNode(flameNode)
-
+        
         return jet
     }
     
@@ -1265,5 +1352,38 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         dive.timingMode = .easeIn
 
         return SCNAction.sequence([stallUp, pivot, dive])
+    }
+    
+    // MARK: - Control Surface Animations
+
+    private func animateControlSurfaces(roll: CGFloat = 0, pitch: CGFloat = 0, yaw: CGFloat = 0) {
+        guard let player = playerNode else { return }
+
+        // Find the control surface nodes
+        let leftAileron = player.childNode(withName: "leftAileron", recursively: true)
+        let rightAileron = player.childNode(withName: "rightAileron", recursively: true)
+        let rudder = player.childNode(withName: "rudder", recursively: true)
+        // You can also add elevators to the horizontal tail fins for pitch
+
+        // Create the animations
+        let duration: TimeInterval = 0.1
+
+        let aileronAction = SCNAction.rotateTo(x: roll, y: 0, z: 0, duration: duration)
+        let rudderAction = SCNAction.rotateTo(x: 0, y: yaw, z: 0, duration: duration)
+        
+        // Run the animations
+        leftAileron?.runAction(aileronAction)
+        rightAileron?.runAction(aileronAction.reversed())
+        rudder?.runAction(rudderAction)
+
+        // Create a reset action
+        let wait = SCNAction.wait(duration: 0.5)
+        let resetAction = SCNAction.run { _ in
+            leftAileron?.runAction(SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.2))
+            rightAileron?.runAction(SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.2))
+            rudder?.runAction(SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.2))
+        }
+
+        player.runAction(SCNAction.sequence([wait, resetAction]))
     }
 }
