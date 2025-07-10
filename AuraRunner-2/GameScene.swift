@@ -12,7 +12,7 @@ enum GameState {
 }
 
 enum PowerUpType: String {
-    case points, screenClear, health, freeze, shield, rapidFire
+    case points, screenClear, health, freeze, shield, rapidFire, orbAttractor
 }
 
 class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, ObservableObject {
@@ -35,7 +35,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     private var bossNode: SCNNode?
     
     private var isShielded = false
-    private var isInvincible = false // Add this new flag
+    private var isInvincible = false // Added to make sure only one heart is lost when a crash happens
     private var isRapidFireActive = false
     private var gameState: GameState = .running
     private var maxBossHealth = 0
@@ -66,6 +66,9 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     private let floorSegmentLength: Float = 50.0
     private var lastFloorSegmentZPosition: Float = 0.0
+    private var isOrbAttractorActive = false   // for the orb Attractor
+    private var didRespawnThisRun = false // Added for Survivor
+
     
     override init() {
         super.init()
@@ -88,6 +91,14 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     // MARK: - Game Loop
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         if !isGamePlaying { return }
+        
+        // --- Start of New Code  for orbAttractor---
+        if isOrbAttractorActive {
+            for aura in activeAuras {
+                let moveAction = SCNAction.move(to: playerNode.position, duration: 0.5)
+                aura.runAction(moveAction)
+            }
+        }
         
         if gameState == .running {
             playerNode.position.z -= playerSpeed * Float(1.0 / 60.0)
@@ -229,6 +240,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         bossNode = nil
         
         updateScore(by: 100 * currentLevel, isBossBonus: true)
+        ProgressManager.shared.bossDefeated()
         
         DispatchQueue.main.async {
             self.currentLevel += 1
@@ -243,9 +255,11 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         laser.removeFromParentNode()
         obstacle.removeFromParentNode()
         updateScore(by: currentLevel * 10)
+        ProgressManager.shared.enemyDestroyed()
     }
 
     func restartGame() {
+        didRespawnThisRun = false //Added for Survivor
         DispatchQueue.main.async {
             self.score = 0
             if CustomizationManager.loadJetModel() == .goliath {
@@ -292,6 +306,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     }
     
     func respawnPlayer() {
+        didRespawnThisRun = true
         guard respawnsLeft > 0 else { return }
         DispatchQueue.main.async {
             self.respawnsLeft -= 1
@@ -311,6 +326,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         guard auraNode.parent != nil else { return }
         updateScore(by: currentLevel)
         CustomizationManager.addOrbs(1)
+        ProgressManager.shared.orbCollected() 
         
         let collectAction = SCNAction.sequence([
             SCNAction.scale(to: 1.5, duration: 0.1),
@@ -378,6 +394,15 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
                 self?.isRapidFireActive = false
             }
             playerNode.runAction(.sequence([waitAction, endRapidFireAction]), forKey: "rapidFireTimer")
+        
+        // --- Start of New Code for orbAttractor---
+        case .orbAttractor:
+            isOrbAttractorActive = true
+            let waitAction = SCNAction.wait(duration: 10.0) // Power-up lasts for 10 seconds
+            let endAction = SCNAction.run { [weak self] _ in
+                self?.isOrbAttractorActive = false
+            }
+            rootNode.runAction(.sequence([waitAction, endAction]))
         }
         
         powerUpNode.removeFromParentNode()
@@ -397,12 +422,18 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
                 let scoreNeeded = self.scoreThresholdForNextLevel()
                 let previousScore = self.score
                 self.score += points
+                ProgressManager.shared.scoreUpdated(newScore: self.score)
                 
                 if previousScore < scoreNeeded && self.score >= scoreNeeded {
                     if self.currentLevel % 2 == 0 {
                         self.startBossBattle()
                     } else {
                         self.currentLevel += 1
+                        //Added for Survivor
+                        if !self.didRespawnThisRun {
+                            ProgressManager.shared.survivorLevelReached(self.currentLevel)
+                        }
+                        //
                         self.levelUpPublisher.send()
                     }
                 }
@@ -531,7 +562,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     private func spawnPowerUp(on floorNode: SCNNode) {
         if gameState == .running && Int.random(in: 1...100) <= 15 {
-            let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire]
+            //let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire]
+            let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire, .orbAttractor]
             let type = powerUpTypes.randomElement()!
             let powerUpNode = createPowerUpNode(type: type)
             
@@ -539,6 +571,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             powerUpNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 1.0, z: floorNode.position.z - Float.random(in: 10...40))
             
             let physicsBody = SCNPhysicsBody(type: .kinematic, shape: SCNPhysicsShape(geometry: SCNSphere(radius: 0.8), options: nil))
+            // In both spawnPowerUp and spawnBossBattlePowerUp functions
+
             physicsBody.categoryBitMask = PhysicsCategory.powerUp
             physicsBody.contactTestBitMask = PhysicsCategory.player
             powerUpNode.physicsBody = physicsBody
@@ -550,7 +584,9 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     private func spawnBossBattlePowerUp() {
         if Int.random(in: 1...100) <= 25 { // Higher chance during boss battle
-            let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire]
+            //let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire]
+            // In both spawnPowerUp and spawnBossBattlePowerUp functions
+            let powerUpTypes: [PowerUpType] = [.points, .screenClear, .health, .shield, .freeze, .rapidFire, .orbAttractor]
             let type = powerUpTypes.randomElement()!
             let powerUpNode = createPowerUpNode(type: type)
             
@@ -558,6 +594,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             powerUpNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 1.0, z: playerNode.position.z - 60)
             
             let physicsBody = SCNPhysicsBody(type: .kinematic, shape: SCNPhysicsShape(geometry: SCNSphere(radius: 0.8), options: nil))
+
             physicsBody.categoryBitMask = PhysicsCategory.powerUp
             physicsBody.contactTestBitMask = PhysicsCategory.player
             powerUpNode.physicsBody = physicsBody
@@ -861,7 +898,67 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         cameraNode.name = "camera" // Assign name
         rootNode.addChildNode(cameraNode)
     }
-    
+
+/* 3D jet model and lighting
+    private func setupLighting() {
+        // --- Start of Corrected Code ---
+        // Create a strong, bright light that will illuminate the jet
+        let ambientLightNode = SCNNode()
+        ambientLightNode.light = SCNLight()
+        ambientLightNode.light!.type = .ambient
+        ambientLightNode.light!.color = UIColor.white
+        rootNode.addChildNode(ambientLightNode)
+
+        // Create a directional light that shines from above
+        let directionalLight = SCNNode()
+        directionalLight.light = SCNLight()
+        directionalLight.light!.type = .directional
+        directionalLight.light!.color = UIColor(white: 0.8, alpha: 1.0)
+        directionalLight.eulerAngles = SCNVector3(x: -.pi / 3, y: 0, z: 0)
+        rootNode.addChildNode(directionalLight)
+        // --- End of Corrected Code ---
+    }
+    private func createPlayerNode(model: JetModel, skin: JetSkin) -> SCNNode {
+        // Load the jet scene from the file
+        guard let jetScene = SCNScene(named: "art.scnassets/jet.scn") else {
+            fatalError("Failed to load jet.scn")
+        }
+
+        // Grab the main node from the scene
+        guard let jetNode = jetScene.rootNode.childNodes.first else {
+            fatalError("Scene file contains no nodes.")
+        }
+
+        // Adjust the scale of the jet
+        let scale: Float = 0.01
+        jetNode.scale = SCNVector3(scale, scale, scale)
+
+        // Apply a simple, light-receptive material
+        let material = SCNMaterial()
+        material.diffuse.contents = skin.color
+        material.lightingModel = .blinn // A good, standard lighting model
+
+        jetNode.enumerateHierarchy { (node, _) in
+            node.geometry?.materials = [material]
+        }
+
+        // --- Add the engine flame ---
+        let flame = SCNParticleSystem()
+        flame.particleImage = UIImage(systemName: "flame.fill")
+        flame.birthRate = 800
+        flame.particleSize = 0.05
+        flame.particleLifeSpan = 0.1
+        flame.particleColor = .orange
+        flame.emitterShape = SCNSphere(radius: 0.05)
+        let flameNode = SCNNode()
+        flameNode.position = SCNVector3(x: 0, y: 0.1, z: -0.8)
+        flameNode.addParticleSystem(flame)
+        jetNode.addChildNode(flameNode)
+
+        return jetNode
+    }
+*/
+
     private func setupLighting() {
         let omniLightNode = SCNNode(); omniLightNode.light = SCNLight(); omniLightNode.light!.type = .omni
         omniLightNode.position = SCNVector3(x: 0, y: 10, z: 10)
@@ -871,7 +968,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         ambientLightNode.light!.color = UIColor.darkGray
         rootNode.addChildNode(ambientLightNode)
     }
-    
+
     private func createPlayerNode(model: JetModel, skin: JetSkin) -> SCNNode {
         switch model {
         case .standard:
@@ -886,7 +983,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             return createF3Jet(skin: skin)
         }
     }
-    
+
     private func createStandardJet(skin: JetSkin) -> SCNNode {
         let jet = SCNNode()
 
@@ -1098,6 +1195,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         
         return jet
     }
+ 
     
     private func createEnemyJetNode() -> SCNNode {
         let enemyJet = SCNNode()
@@ -1193,6 +1291,19 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
                 laser.position.x = Float(i) * 0.3 - 0.3
                 visualNode.addChildNode(laser)
             }
+            
+        case .orbAttractor:
+            visualNode = SCNNode()
+            let magnetU = SCNNode(geometry: SCNCylinder(radius: 0.1, height: 0.8))
+            magnetU.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+            let magnetSide1 = SCNNode(geometry: SCNBox(width: 0.2, height: 0.4, length: 0.2, chamferRadius: 0.0))
+            magnetSide1.position = SCNVector3(x: -0.3, y: 0.2, z: 0)
+            let magnetSide2 = SCNNode(geometry: SCNBox(width: 0.2, height: 0.4, length: 0.2, chamferRadius: 0.0))
+            magnetSide2.position = SCNVector3(x: 0.3, y: 0.2, z: 0)
+
+            visualNode.addChildNode(magnetU)
+            visualNode.addChildNode(magnetSide1)
+            visualNode.addChildNode(magnetSide2)
         }
         
         powerUpNode.addChildNode(visualNode)

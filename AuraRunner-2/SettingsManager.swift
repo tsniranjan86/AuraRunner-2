@@ -1,3 +1,11 @@
+//
+//  SettingsManager.swift
+//  AR
+//
+//  Created by Gomathy G on 7/3/25.
+//
+
+
 import Foundation
 
 struct SettingsManager {

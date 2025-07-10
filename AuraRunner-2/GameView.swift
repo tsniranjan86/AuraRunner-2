@@ -13,6 +13,7 @@ struct GameView: View {
     @Binding var orbCount: Int
     
     @StateObject var scene = GameScene()
+    @StateObject private var progressManager = ProgressManager.shared
     @State private var showGameOver = false
     @State private var showNewHighScore = false
     @State private var showLevelUp = false
@@ -94,7 +95,18 @@ struct GameView: View {
                         }
                     }
             }
-
+            // --- Badge Alert ---
+            if let badge = progressManager.justUnlockedBadge {
+                BadgeUnlockedView(badge: badge)
+                    .onAppear {
+                        // Automatically dismiss the alert after a few seconds
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                            withAnimation {
+                                progressManager.justUnlockedBadge = nil
+                            }
+                        }
+                    }
+            }
             // Game Over Screens
             if showNewHighScore {
                 NewHighScoreView(score: scene.score) { name in

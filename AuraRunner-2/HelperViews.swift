@@ -350,15 +350,79 @@ struct PurchaseButton: View {
 
 struct SettingsView: View {
     @Environment(\.presentationMode) var presentationMode
+    
+    @State private var musicVolume: Float = SettingsManager.loadMusicVolume()
+    @State private var sfxVolume: Float = SettingsManager.loadSfxVolume()
+    @State private var hapticsEnabled: Bool = SettingsManager.loadHaptics()
+    
+    @State private var showingResetAlert = false
+
     var body: some View {
         ZStack {
-            Color(red: 0.6, green: 0.8, blue: 0.8).edgesIgnoringSafeArea(.all)
+            Color.black.edgesIgnoringSafeArea(.all)
+            StarfieldView().edgesIgnoringSafeArea(.all).opacity(0.5)
+            
             VStack {
-                 Text("Settings Screen Placeholder")
-                    .font(.largeTitle)
-                Button("Back") {
-                    presentationMode.wrappedValue.dismiss()
+                Text("Settings")
+                    .font(.largeTitle).fontWeight(.bold)
+                    .foregroundColor(.white)
+                    .padding()
+                
+                Form {
+                    Section(header: Text("Audio").foregroundColor(.gray)) {
+                        HStack {
+                            Image(systemName: "music.note")
+                            // FIX: Updated onChange closure
+                            Slider(value: $musicVolume, in: 0...1)
+                                .onChange(of: musicVolume) { _, newValue in
+                                    SettingsManager.saveMusicVolume(newValue)
+                                }
+                        }
+                        
+                        HStack {
+                            Image(systemName: "speaker.wave.2.fill")
+                            // FIX: Updated onChange closure
+                            Slider(value: $sfxVolume, in: 0...1)
+                                .onChange(of: sfxVolume) { _, newValue in
+                                    SettingsManager.saveSfxVolume(newValue)
+                                }
+                        }
+                    }
+                    
+                    Section(header: Text("Feedback").foregroundColor(.gray)) {
+                        // FIX: Updated onChange closure
+                        Toggle(isOn: $hapticsEnabled) {
+                            Text("Haptic Feedback")
+                        }
+                        .onChange(of: hapticsEnabled) { _, newValue in
+                            SettingsManager.saveHaptics(enabled: newValue)
+                        }
+                    }
+                    
+                    Section(header: Text("Data Management").foregroundColor(.gray)) {
+                        Button(action: {
+                            showingResetAlert = true
+                        }) {
+                            Text("Reset All Progress")
+                                .foregroundColor(.red)
+                        }
+                    }
                 }
+                .scrollContentBackground(.hidden)
+                
+                Button(action: { presentationMode.wrappedValue.dismiss() }) {
+                    MenuButtonView(title: "Back to Menu", iconName: "arrow.left")
+                }
+                .padding()
+            }
+            .alert("Are you sure?", isPresented: $showingResetAlert) {
+                Button("Reset", role: .destructive) {
+                    SettingsManager.resetAllProgress()
+                    // Optionally, you can dismiss the view or navigate to the main menu
+                }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("This will erase all your high scores, orbs, and unlocked items. This action cannot be undone.")
             }
         }
         .navigationBarHidden(true)
@@ -388,4 +452,104 @@ struct StarfieldView: UIViewRepresentable {
     }
     
     func updateUIView(_ uiView: SCNView, context: Context) {}
+}
+
+
+// MARK: - Challenges and Badges View
+struct ChallengesView: View {
+    @Environment(\.presentationMode) var presentationMode
+    @ObservedObject var progressManager = ProgressManager.shared
+    
+    let columns = [
+        GridItem(.adaptive(minimum: 100))
+    ]
+    
+    var body: some View {
+        ZStack {
+            Color.black.edgesIgnoringSafeArea(.all)
+            StarfieldView().edgesIgnoringSafeArea(.all).opacity(0.5)
+            
+            VStack {
+                Text("Challenges & Badges")
+                    .font(.largeTitle).fontWeight(.bold)
+                    .foregroundColor(.white)
+                    .padding()
+                
+                // Daily Challenges Section
+                VStack {
+                    Text("Daily Challenges")
+                        .font(.title2).bold().foregroundColor(.yellow)
+                    ForEach(progressManager.dailyChallenges) { challenge in
+                        VStack(alignment: .leading) {
+                            Text(challenge.description)
+                                .foregroundColor(.white)
+                            ProgressView(value: challenge.progress, total: challenge.goal)
+                                .tint(challenge.isCompleted ? .green : .blue)
+                            Text("\(Int(challenge.progress)) / \(Int(challenge.goal))")
+                                .font(.caption).foregroundColor(.white.opacity(0.8))
+                        }
+                        .padding(.vertical, 5)
+                    }
+                }
+                .padding()
+                .background(Color.white.opacity(0.1))
+                .cornerRadius(15)
+                
+                // Badges Section
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 20) {
+                        ForEach(progressManager.badges) { badge in
+                            VStack {
+                                Image(systemName: badge.id.iconName)
+                                    .font(.largeTitle)
+                                    .foregroundColor(badge.isCompleted ? .yellow : .gray)
+                                Text(badge.id.title)
+                                    .font(.headline)
+                                    .foregroundColor(badge.isCompleted ? .white : .gray)
+                                Text(badge.id.description)
+                                    .font(.caption)
+                                    .multilineTextAlignment(.center)
+                                    .foregroundColor(.gray)
+                            }
+                        }
+                    }
+                    .padding()
+                }
+                
+                Button(action: { presentationMode.wrappedValue.dismiss() }) {
+                    MenuButtonView(title: "Back to Menu", iconName: "arrow.left")
+                }
+                .padding()
+            }
+        }
+        .navigationBarHidden(true)
+    }
+}
+    
+// MARK: - Badge Unlocked View
+struct BadgeUnlockedView: View {
+    let badge: BadgeType
+    
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("Badge Unlocked!")
+                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .foregroundColor(.yellow)
+            
+            Image(systemName: badge.iconName)
+                .font(.system(size: 80))
+                .foregroundColor(.yellow)
+            
+            Text(badge.title)
+                .font(.system(size: 30, design: .rounded))
+                .foregroundColor(.white)
+            
+            Text("Reward: \(badge.reward) Orbs")
+                .font(.title2)
+                .foregroundColor(.white.opacity(0.8))
+        }
+        .padding(40)
+        .background(ModalBackgroundView())
+        .transition(.scale.combined(with: .opacity))
+    }
 }

@@ -42,6 +42,9 @@ struct MainMenuView: View {
                 NavigationLink(destination: HighScoreView()) {
                     MenuButtonView(title: "High Scores", iconName: "list.star")
                 }
+                NavigationLink(destination: ChallengesView()) {
+                    MenuButtonView(title: "Challenges", iconName: "rosette")
+                }
                 NavigationLink(destination: CustomizeView(orbCount: $orbCount)) {
                     MenuButtonView(title: "Customize", iconName: "person.fill")
                 }

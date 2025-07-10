@@ -15,7 +15,8 @@ enum BadgeType: String, CaseIterable, Codable {
     case highFlyer = "High Flyer"
     case vanquisher = "Vanquisher"
     case fullArsenal = "Full Arsenal"
-
+    case survivor = "Survivor"
+    
     var title: String {
         return self.rawValue
     }
@@ -32,6 +33,8 @@ enum BadgeType: String, CaseIterable, Codable {
             return "Defeat 10 bosses."
         case .fullArsenal:
             return "Unlock all jets and maneuvers."
+        case .survivor:
+            return "Reach level 5 in a single run without respawning."
         }
     }
 
@@ -47,6 +50,8 @@ enum BadgeType: String, CaseIterable, Codable {
             return "crown.fill"
         case .fullArsenal:
             return "shippingbox.fill"
+        case .survivor:
+            return "shield.lefthalf.filled"
         }
     }
     
@@ -62,6 +67,25 @@ enum BadgeType: String, CaseIterable, Codable {
             return 10
         case .fullArsenal:
             return Double(JetModel.allCases.count + JetManeuver.allCases.count)
+        case .survivor:
+            return 5
+        }
+    }
+    
+    var reward: Int {
+        switch self {
+        case .topGun:
+            return 250
+        case .orbCollector:
+            return 500
+        case .highFlyer:
+            return 300
+        case .vanquisher:
+            return 750
+        case .fullArsenal:
+            return 1000
+        case .survivor:
+            return 600
         }
     }
 }
