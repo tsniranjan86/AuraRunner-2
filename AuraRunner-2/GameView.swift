@@ -99,6 +99,7 @@ struct GameView: View {
             if let badge = progressManager.justUnlockedBadge {
                 BadgeUnlockedView(badge: badge)
                     .onAppear {
+                        AudioManager.shared.playSoundEffect(filename: "level_up.mp3")
                         // Automatically dismiss the alert after a few seconds
                         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                             withAnimation {
@@ -138,6 +139,7 @@ struct GameView: View {
         .onReceive(scene.gameOverPublisher) { showGameOver = true }
         .onReceive(scene.newHighScorePublisher) { showNewHighScore = true }
         .onReceive(scene.levelUpPublisher) { _ in
+            AudioManager.shared.playSoundEffect(filename: "level_up.mp3")
             withAnimation { showLevelUp = true }
         }
     }

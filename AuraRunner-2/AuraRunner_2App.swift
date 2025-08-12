@@ -1,8 +1,6 @@
 //
 //  AuraRunner_2App.swift
-//  AuraRunner-2
-//
-//  Created by Gomathy G on 6/25/25.
+//  AuraRunner-2`
 //
 
 import SwiftUI
@@ -26,6 +24,10 @@ struct AuraRunner_2App: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear {
+                    // Start the music when the app appears
+                    AudioManager.shared.playBackgroundMusic(filename: "background_music.mp3")
+                }
         }
         .modelContainer(sharedModelContainer)
     }

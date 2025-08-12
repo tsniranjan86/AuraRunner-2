@@ -376,6 +376,7 @@ struct SettingsView: View {
                             Slider(value: $musicVolume, in: 0...1)
                                 .onChange(of: musicVolume) { _, newValue in
                                     SettingsManager.saveMusicVolume(newValue)
+                                    AudioManager.shared.updateMusicVolume()  // Audiomanager slider
                                 }
                         }
                         

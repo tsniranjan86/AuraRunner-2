@@ -34,6 +34,19 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     private var shieldNode: SCNNode?
     private var bossNode: SCNNode?
     
+    // --- Start of New Code for Vshaped lanes---
+    //private let laneCount = 5 // We now have 5 lanes
+    //private var currentLane = 2 // Start in the middle lane (0, 1, 2, 3, 4)
+    //private let laneWidth: Float = 2.5
+    //private let laneHeight: Float = 1 // How high the outer lanes are
+    private var playerSpeed: Float { 8.5 + Float(currentLevel - 1) * 1.5 }
+    private let laneCount = 5
+    private var currentLane = 2 // Start in the middle lane (0, 1, 2, 3, 4)
+    private let laneWidth: Float = 3.0
+    private let tiltAngle: CGFloat = .pi / 8 // The max tilt angle for the jet
+    private let laneHeightMultiplier: Float = 0.6 // Controls the height of the outer lanes
+    // --- End of New Code ---
+    
     private var isShielded = false
     private var isInvincible = false // Added to make sure only one heart is lost when a crash happens
     private var isRapidFireActive = false
@@ -43,7 +56,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     private var laserHits = 0
     
     private var lastPowerUpSpawnTime: TimeInterval = 0
-    
+/*
     private var playerSpeed: Float {
         var baseSpeed: Float = 8.5
         let selectedModel = CustomizationManager.loadJetModel()
@@ -52,8 +65,9 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         }
         return baseSpeed + Float(currentLevel - 1) * 1.5
     }
-    private var currentLane: Int = 0
-    private let laneWidth: Float = 3.0
+ */
+    //private var currentLane: Int = 0
+    //private let laneWidth: Float = 3.0
     private var isGamePlaying = true
     
     private var activeFloorSegments: [SCNNode] = []
@@ -91,7 +105,32 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     // MARK: - Game Loop
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         if !isGamePlaying { return }
+
+        // --- Start of New Code ---
+        // Calculate the target position based on the current lane
+        let laneFloat = Float(currentLane)
+        let centerLane = Float(laneCount / 2)
         
+        let targetX = (laneFloat - centerLane) * laneWidth
+        let targetY = abs(laneFloat - centerLane) * laneHeightMultiplier + 0.5
+        
+        // Smoothly move the player to the target position
+        playerNode.position.x += (targetX - playerNode.position.x) * 0.1
+        playerNode.position.y += (targetY - playerNode.position.y) * 0.1
+        
+        // Smoothly tilt the player based on the lane
+        // --- Start of Corrected Code ---
+        // FIX: The tilt calculation was inverted. This corrects the banking direction.
+        let targetZRotation = (laneFloat - centerLane) * Float(tiltAngle)
+        playerNode.eulerAngles.z += (targetZRotation - playerNode.eulerAngles.z) * 0.1
+        // --- End of Corrected Code ---
+        
+        // Move the world forward
+        playerNode.position.z -= playerSpeed * Float(1.0 / 60.0)
+        cameraNode.position = playerNode.position
+        cameraNode.position.z += 15
+        cameraNode.position.y += 3 // Raise the camera slightly to get a better view
+        // --- End of New Code ---
         // --- Start of New Code  for orbAttractor---
         if isOrbAttractorActive {
             for aura in activeAuras {
@@ -270,7 +309,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             self.currentLevel = 1
             self.respawnsLeft = 3
         }
-        currentLane = 0
+        currentLane = 2
         lastFloorSegmentZPosition = 0
         
         rootNode.childNodes.forEach { node in
@@ -323,6 +362,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
     // MARK: - Collectibles and Power-ups
     private func collectAura(_ auraNode: SCNNode) {
+        AudioManager.shared.playSoundEffect(filename: "orb.mp3") // Re-use the powerup sound. TBD
         guard auraNode.parent != nil else { return }
         updateScore(by: currentLevel)
         CustomizationManager.addOrbs(1)
@@ -337,6 +377,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     }
     
     private func collectPowerUp(_ powerUpNode: SCNNode) {
+        AudioManager.shared.playSoundEffect(filename: "powerup.mp3")
         guard powerUpNode.parent != nil, let typeName = powerUpNode.name, let type = PowerUpType(rawValue: typeName) else { return }
         
         switch type {
@@ -619,6 +660,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     // MARK: - Shooting & Effects
     func firePlayerLaser() {
+        AudioManager.shared.playSoundEffect(filename: "laser_fire.mp3")
         guard isGamePlaying else { return }
 
         let selectedModel = CustomizationManager.loadJetModel()
@@ -698,6 +740,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     }
     
     private func createExplosion(at position: SCNVector3) {
+        AudioManager.shared.playSoundEffect(filename: "explosion.mp3")
         let explosion = SCNParticleSystem(named: "Explosion.scnp", inDirectory: nil) ?? SCNParticleSystem()
         explosion.particleImage = UIImage(systemName: "sparkle")
         explosion.birthRate = 5000; explosion.particleLifeSpan = 0.2; explosion.particleLifeSpanVariation = 0.1
@@ -727,10 +770,24 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         return smokeNode
     }
 
+    func swipeLeft() {
+        if !isGamePlaying { return }
+        if currentLane > 0 {
+            currentLane -= 1
+        }
+    }
+
+    func swipeRight() {
+        if !isGamePlaying { return }
+        if currentLane < laneCount - 1 {
+            currentLane += 1
+        }
+    }
+/*
     // MARK: - Swipe Controls & Player Model
     func swipeLeft() {
         if !isGamePlaying || currentLane <= -1 { return }
-        currentLane -= 1
+        currentLane = max(0, currentLane - 1)
 
         animateControlSurfaces(roll: .pi / 8, yaw: -.pi / 10) // Animate surfaces
 
@@ -745,7 +802,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
 
     func swipeRight() {
         if !isGamePlaying || currentLane >= 1 { return }
-        currentLane += 1
+        currentLane = min(laneCount - 1, currentLane + 1)
 
         animateControlSurfaces(roll: -.pi / 8, yaw: .pi / 10) // Animate surfaces
 
@@ -757,7 +814,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         playerNode.runAction(moveAction)
         playerNode.runAction(rollSequence)
     }
-    
+*/
     func swipeUp() {
         if !isGamePlaying || playerNode.action(forKey: "maneuver") != nil { return }
 
@@ -1327,6 +1384,15 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         playerNode.name = "player" // Assign name
         playerNode.position = SCNVector3(x: 0, y: 0.5, z: 0)
         
+        // --- Start of New Code for v shaped lanes---
+        // Set the initial position to the center lane (lane 2)
+        // --- Start of Corrected Code ---
+        // Set the initial position using the same logic as moveToLane
+        let centerLane = Float(laneCount / 2)
+        let initialX = (Float(currentLane) - centerLane) * laneWidth
+        let initialY = abs(Float(currentLane) - centerLane) * laneHeightMultiplier + 0.5
+        playerNode.position = SCNVector3(x: initialX, y: initialY, z: 0)
+        // --- End of Corrected Code ---
         let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 2.8, height: 1.0, length: 2.5, chamferRadius: 0.0), options: nil)
         let physicsBody = SCNPhysicsBody(type: .kinematic, shape: physicsShape)
         physicsBody.categoryBitMask = PhysicsCategory.player
