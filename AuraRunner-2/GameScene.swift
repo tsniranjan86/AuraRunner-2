@@ -76,7 +76,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     private var activePowerUps: [SCNNode] = []
     private var activePlayerLasers: [SCNNode] = []
     private var activeEnemyLasers: [SCNNode] = []
-    private var activeBillboards: [SCNNode] = []
+    //BBs
+    //private var activeBillboards: [SCNNode] = []
     
     private let floorSegmentLength: Float = 50.0
     private var lastFloorSegmentZPosition: Float = 0.0
@@ -324,7 +325,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         activePowerUps.removeAll()
         activePlayerLasers.removeAll()
         activeEnemyLasers.removeAll()
-        activeBillboards.removeAll()
+        //BBs
+        //activeBillboards.removeAll()
         
         smokeNode?.removeFromParentNode(); smokeNode = nil
         shieldNode?.removeFromParentNode(); shieldNode = nil
@@ -491,9 +493,10 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         
         if currentLevel >= 3 {
             bossNode = createEliteBossNode(level: currentLevel)
-            addMovement(to: bossNode!)
+            addBossMovement(to: bossNode!)
         } else {
             bossNode = createBossNode(level: currentLevel)
+            addBossMovement(to: bossNode!)
         }
         
         // ... (rest of the function remains the same, starting from the 'bossNode!.position' line)
@@ -522,7 +525,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         cleanup(nodes: &activePowerUps)
         cleanup(nodes: &activePlayerLasers)
         cleanup(nodes: &activeEnemyLasers)
-        cleanup(nodes: &activeBillboards)
+        //BBs
+        //cleanup(nodes: &activeBillboards)
     }
     
     private func cleanup<T: SCNNode>(nodes: inout [T]) {
@@ -543,7 +547,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         spawnObstacles(on: floorNode)
         spawnAuras(on: floorNode)
         spawnPowerUp(on: floorNode)
-        spawnBillboard(on: floorNode)
+        //BBs
+        //spawnBillboard(on: floorNode)
         lastFloorSegmentZPosition -= floorSegmentLength
     }
     
@@ -584,19 +589,25 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             }
         }
     }
-    
+
     private func spawnAuras(on floorNode: SCNNode) {
         guard gameState == .running else { return }
         for _ in 1...3 {
-            let auraNode = SCNNode(geometry: SCNSphere(radius: 0.5)); auraNode.name = "aura"
-            let material = SCNMaterial(); material.emission.contents = UIColor.yellow
-            auraNode.geometry?.materials = [material]
+            // --- Start of Corrected Code ---
+            // Replace the old sphere creation with our new, stylish aura node
+            let auraNode = createAuraNode()
+            // --- End of Corrected Code ---
+            
             let lane = [-1, 0, 1].randomElement()!
             auraNode.position = SCNVector3(x: Float(lane) * laneWidth, y: 0.5, z: floorNode.position.z - Float.random(in: 0...floorSegmentLength))
-            let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
+            
+            // Use a larger physics shape to make it easier to collect
+            let physicsShape = SCNPhysicsShape(geometry: SCNSphere(radius: 0.8), options: nil)
+            let physicsBody = SCNPhysicsBody(type: .kinematic, shape: physicsShape)
             physicsBody.categoryBitMask = PhysicsCategory.aura
             physicsBody.contactTestBitMask = PhysicsCategory.player
             auraNode.physicsBody = physicsBody
+            
             rootNode.addChildNode(auraNode); activeAuras.append(auraNode)
         }
     }
@@ -644,7 +655,8 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             activePowerUps.append(powerUpNode)
         }
     }
-    
+
+/* BBs
     private func spawnBillboard(on floorNode: SCNNode) {
         if Int.random(in: 1...4) == 1 { // 25% chance to spawn a billboard
             let billboardNode = createBillboardNode()
@@ -655,6 +667,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             activeBillboards.append(billboardNode)
         }
     }
+ */
     
     private func setupInitialFloor() { for _ in 0..<4 { spawnFloorSegment() } }
     
@@ -671,12 +684,12 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             
             if isF3 {
                 // Triple shot for F3
-                self.spawnSinglePlayerLaser(at: self.playerNode.position) // Center
-                self.spawnSinglePlayerLaser(at: self.playerNode.position, offset: SCNVector3(-1.5, 0, 0)) // Left wing
-                self.spawnSinglePlayerLaser(at: self.playerNode.position, offset: SCNVector3(1.5, 0, 0))  // Right wing
+                self.spawnSinglePlayerLaser(at: self.playerNode.presentation.position) // Center
+                self.spawnSinglePlayerLaser(at: self.playerNode.presentation.position, offset: SCNVector3(-1.5, 0, 0)) // Left wing
+                self.spawnSinglePlayerLaser(at: self.playerNode.presentation.position, offset: SCNVector3(1.5, 0, 0))  // Right wing
             } else {
                 // Standard single shot
-                self.spawnSinglePlayerLaser(at: self.playerNode.position)
+                self.spawnSinglePlayerLaser(at: self.playerNode.presentation.position)
             }
         }
 
@@ -697,7 +710,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         laser.geometry?.firstMaterial?.diffuse.contents = CustomizationManager.loadLaserColor().color
         laser.geometry?.firstMaterial?.emission.contents = CustomizationManager.loadLaserColor().color
         laser.eulerAngles.x = .pi / 2
-        laser.position = SCNVector3(position.x + offset.x, position.y + offset.y, position.z + offset.z)
+        laser.position = SCNVector3(position.x + offset.x, 0.5, position.z + offset.z)
         
         let physicsBody = SCNPhysicsBody(type: .kinematic, shape: nil)
         physicsBody.categoryBitMask = PhysicsCategory.playerLaser
@@ -783,6 +796,64 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             currentLane += 1
         }
     }
+
+    // For Boss movement. Makes sure that the Boss does not crossover
+    private func addBossMovement(to bossNode: SCNNode) {
+        let baseHeight: Float = 0.5 // The standard flight height for the boss
+
+        let moveSide = SCNAction.run { (node) in
+            let lane = [-1, 0, 1].randomElement()!
+            let moveAction = SCNAction.move(to: SCNVector3(x: Float(lane) * self.laneWidth, y: baseHeight, z: node.presentation.position.z), duration: 1.0)
+            node.runAction(moveAction)
+        }
+
+        let jump = SCNAction.run { (node) in
+            let jumpUp = SCNAction.moveBy(x: 0, y: 2, z: 0, duration: 0.4)
+            jumpUp.timingMode = .easeOut
+            let jumpDown = SCNAction.moveBy(x: 0, y: -2, z: 0, duration: 0.5)
+            jumpDown.timingMode = .easeIn
+            node.runAction(SCNAction.sequence([jumpUp, jumpDown]))
+        }
+
+        let moveForwardAndBack = SCNAction.run { [weak self] (node) in
+            guard let self = self else { return }
+            let distance = self.playerNode.presentation.position.z - node.presentation.position.z
+            
+            // --- Start of Corrected Code ---
+            // FIX: The boss is now locked into a strict 30-40 unit combat zone.
+            let targetZ: Float
+            let combatZoneCenter = self.playerNode.presentation.position.z - 35
+
+            if distance > 40 {
+                // If the boss is too far, immediately move it to the center of the zone.
+                targetZ = combatZoneCenter
+            } else if distance < 30 {
+                // If the boss is too close, immediately move it back.
+                targetZ = combatZoneCenter
+            } else {
+                // If it's in the zone, stay put on the Z-axis for this action.
+                targetZ = node.presentation.position.z
+            }
+            // --- End of Corrected Code ---
+            
+            let moveAction = SCNAction.move(to: SCNVector3(x: node.presentation.position.x, y: baseHeight, z: targetZ), duration: 1.0) // Faster correction
+            node.runAction(moveAction)
+        }
+        
+        let wait = SCNAction.wait(duration: TimeInterval.random(in: 0.8...1.5))
+        let chooseMove = SCNAction.run { (node) in
+            let randomChoice = Int.random(in: 1...3)
+            if randomChoice == 1 {
+                node.runAction(moveSide)
+            } else if randomChoice == 2 {
+                node.runAction(jump)
+            } else {
+                node.runAction(moveForwardAndBack)
+            }
+        }
+        
+        bossNode.runAction(SCNAction.repeatForever(SCNAction.sequence([wait, chooseMove])))
+    }
 /*
     // MARK: - Swipe Controls & Player Model
     func swipeLeft() {
@@ -851,23 +922,48 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
     
     // MARK: - Scene & Model Creation
     private func setupBackground() {
-        let stars = SCNParticleSystem(); stars.particleImage = UIImage(systemName: "sparkle"); stars.birthRate = 200
-        stars.particleSize = 0.05; stars.particleSizeVariation = 0.03; stars.particleLifeSpan = 10
-        stars.particleLifeSpanVariation = 5
-        stars.particleColorVariation = SCNVector4(0.3, 0.3, 0.6, 0.0)
-        stars.particleColor = .white
-        stars.emitterShape = SCNBox(width: 200, height: 1, length: 200, chamferRadius: 0)
-        let starsNode = SCNNode(); starsNode.addParticleSystem(stars)
-        starsNode.position = SCNVector3(x: 0, y: 50, z: -100)
-        rootNode.addChildNode(starsNode)
+        // --- Create a multi-layered parallax starfield ---
         
-        background.contents = UIColor.black
-        for _ in 0..<30 {
-            let constellation = createConstellationNode()
-            constellation.position = SCNVector3(Float.random(in: -100...100), Float.random(in: -50...50), Float.random(in: -250 ... -150))
-            constellation.eulerAngles = SCNVector3(Float.random(in: 0...Float.pi), Float.random(in: 0...Float.pi), Float.random(in: 0...Float.pi))
-            rootNode.addChildNode(constellation)
+        // Layer 1: Close, fast-moving stars
+        let starsClose = SCNParticleSystem()
+        starsClose.particleImage = UIImage(systemName: "sparkle")
+        starsClose.birthRate = 150
+        starsClose.particleSize = 0.04
+        starsClose.particleLifeSpan = 8
+        starsClose.particleVelocity = 5
+        starsClose.emitterShape = SCNBox(width: 150, height: 1, length: 150, chamferRadius: 0)
+        let starsNodeClose = SCNNode()
+        starsNodeClose.addParticleSystem(starsClose)
+        starsNodeClose.position = SCNVector3(x: 0, y: 50, z: -80)
+        rootNode.addChildNode(starsNodeClose)
+        
+        // Layer 2: Distant, slow-moving stars
+        let starsFar = SCNParticleSystem()
+        starsFar.particleImage = UIImage(systemName: "sparkle")
+        starsFar.birthRate = 100
+        starsFar.particleSize = 0.02
+        starsFar.particleLifeSpan = 15
+        starsFar.particleVelocity = 2
+        starsFar.emitterShape = SCNBox(width: 200, height: 1, length: 200, chamferRadius: 0)
+        let starsNodeFar = SCNNode()
+        starsNodeFar.addParticleSystem(starsFar)
+        starsNodeFar.position = SCNVector3(x: 0, y: 70, z: -150)
+        rootNode.addChildNode(starsNodeFar)
+
+        // --- Add Planets and Galaxies to the scene ---
+        for _ in 0..<3 {
+            let planet = createPlanetNode()
+            planet.position = SCNVector3(x: Float.random(in: -150...150), y: Float.random(in: -40...40), z: Float.random(in: -300 ... -200))
+            rootNode.addChildNode(planet)
         }
+        
+        for _ in 0..<5 {
+            let galaxy = createGalaxyNode()
+            galaxy.position = SCNVector3(x: Float.random(in: -200...200), y: Float.random(in: -50...50), z: Float.random(in: -500 ... -400))
+            rootNode.addChildNode(galaxy)
+        }
+
+        background.contents = UIColor.black
     }
     
     private func createConstellationImage() -> UIImage {
@@ -914,6 +1010,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         return SCNNode(geometry: plane)
     }
     
+/* BBS
     private func createBillboardNode() -> SCNNode {
         let brandNames = ["Galaxy Gulp", "Stardust Snacks", "Rocket Fizz", "Comet Cleats"]
         let brandName = brandNames.randomElement()!
@@ -948,6 +1045,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         
         return billboardNode
     }
+ */
     
     private func setupCamera() {
         cameraNode = SCNNode(); cameraNode.camera = SCNCamera()
@@ -1252,7 +1350,6 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         
         return jet
     }
- 
     
     private func createEnemyJetNode() -> SCNNode {
         let enemyJet = SCNNode()
@@ -1286,7 +1383,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         boss.name = "boss"
         
         let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 2.8 * scale, height: 1.0 * scale, length: 2.5 * scale, chamferRadius: 0.0), options: nil)
-        let physicsBody = SCNPhysicsBody(type: .static, shape: physicsShape)
+        let physicsBody = SCNPhysicsBody(type: .kinematic, shape: physicsShape)
         physicsBody.categoryBitMask = PhysicsCategory.boss
         physicsBody.contactTestBitMask = PhysicsCategory.player | PhysicsCategory.playerLaser
         boss.physicsBody = physicsBody
@@ -1435,7 +1532,7 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         boss.name = "boss"
 
         let physicsShape = SCNPhysicsShape(geometry: SCNBox(width: 3.5 * scale, height: 1.0 * scale, length: 2.5 * scale, chamferRadius: 0.0), options: nil)
-        let physicsBody = SCNPhysicsBody(type: .static, shape: physicsShape)
+        let physicsBody = SCNPhysicsBody(type: .kinematic, shape: physicsShape)
         physicsBody.categoryBitMask = PhysicsCategory.boss
         physicsBody.contactTestBitMask = PhysicsCategory.player | PhysicsCategory.playerLaser
         boss.physicsBody = physicsBody
@@ -1459,7 +1556,12 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
             node.runAction(SCNAction.sequence([jumpUp, jumpDown]))
         }
 
-        let wait = SCNAction.wait(duration: 3.0, withRange: 2.0)
+        // --- Start of Corrected Code ---
+        // FIX: Ensure the range is always valid
+        let randomWaitDuration = TimeInterval.random(in: 1.5...3.5)
+        let wait = SCNAction.wait(duration: randomWaitDuration)
+        // --- End of Corrected Code ---
+
         let chooseMove = SCNAction.run { (node) in
             if Bool.random() {
                 node.runAction(moveSide)
@@ -1562,5 +1664,98 @@ class GameScene: SCNScene, SCNSceneRendererDelegate, SCNPhysicsContactDelegate, 
         }
 
         player.runAction(SCNAction.sequence([wait, resetAction]))
+    }
+    
+    private func createPlanetNode() -> SCNNode {
+        let planet = SCNNode(geometry: SCNSphere(radius: CGFloat.random(in: 15...30)))
+        
+        let planetTextures = ["gal-1.jpg", "gal-2.jpg"]
+        
+        // --- Start of Corrected Code ---
+        // Safely unwrap the random element and the UIImage to prevent crashes
+        if let textureName = planetTextures.randomElement(),
+           let image = UIImage(named: textureName) {
+            planet.geometry?.firstMaterial?.diffuse.contents = image
+        } else {
+            // Fallback to a solid color if the image can't be found
+            print("Error: Could not load a planet texture. Check your filenames in art.scnassets.")
+            planet.geometry?.firstMaterial?.diffuse.contents = UIColor.red
+        }
+        // --- End of Corrected Code ---
+        
+        let rotation = SCNAction.rotateBy(x: 0, y: .pi * 2, z: 0, duration: TimeInterval.random(in: 30...60))
+        planet.runAction(SCNAction.repeatForever(rotation))
+        
+        return planet
+    }
+
+    private func createGalaxyNode() -> SCNNode {
+        let galaxy = SCNNode(geometry: SCNPlane(width: 100, height: 100))
+        
+        // --- Start of Corrected Code ---
+        // Safely unwrap the UIImage to prevent crashes
+        if let image = UIImage(named: "gal-3.jpg") {
+            galaxy.geometry?.firstMaterial?.diffuse.contents = image
+        } else {
+            // Fallback to a solid color if the image can't be found
+            print("Error: Could not load galaxy.png. Check your filename in art.scnassets.")
+            galaxy.geometry?.firstMaterial?.diffuse.contents = UIColor.purple
+        }
+        // --- End of Corrected Code ---
+        
+        galaxy.geometry?.firstMaterial?.blendMode = .add
+        galaxy.opacity = 0.5
+        
+        galaxy.constraints = [SCNBillboardConstraint()]
+        
+        return galaxy
+    }
+    
+    //New orb creation routine
+
+    private func createAuraNode() -> SCNNode {
+        let auraHolder = SCNNode()
+        auraHolder.name = "aura"
+
+        // 1. Create the glowing core
+        let core = SCNNode(geometry: SCNSphere(radius: 0.35))
+        let coreMaterial = SCNMaterial()
+        coreMaterial.diffuse.contents = UIColor.cyan
+        coreMaterial.emission.contents = UIColor.cyan
+        coreMaterial.emission.intensity = 2.0 // Make it glow intensely
+        core.geometry?.materials = [coreMaterial]
+        auraHolder.addChildNode(core)
+
+        // 2. Create the pulsing outer halo
+        let halo = SCNNode(geometry: SCNSphere(radius: 0.6))
+        let haloMaterial = SCNMaterial()
+        // Using systemMint for a modern, vibrant feel
+        haloMaterial.diffuse.contents = UIColor.systemMint.withAlphaComponent(0.3)
+        haloMaterial.emission.contents = UIColor.systemMint
+        haloMaterial.emission.intensity = 1.0
+        haloMaterial.isDoubleSided = true
+        halo.geometry?.materials = [haloMaterial]
+        
+        // Add a pulsing animation to the halo
+        let pulseOut = SCNAction.scale(to: 1.2, duration: 1.0)
+        let pulseIn = SCNAction.scale(to: 1.0, duration: 1.0)
+        pulseOut.timingMode = .easeInEaseOut
+        pulseIn.timingMode = .easeInEaseOut
+        let pulseSequence = SCNAction.sequence([pulseOut, pulseIn])
+        halo.runAction(SCNAction.repeatForever(pulseSequence))
+        auraHolder.addChildNode(halo)
+
+        // 3. Add a particle trail effect
+        let trail = SCNParticleSystem()
+        trail.particleImage = UIImage(systemName: "sparkle")
+        trail.birthRate = 100
+        trail.particleSize = 0.08
+        trail.particleColor = .cyan
+        trail.particleLifeSpan = 0.5
+        trail.emitterShape = SCNSphere(radius: 0.4)
+        trail.particleVelocity = 1.0
+        auraHolder.addParticleSystem(trail)
+
+        return auraHolder
     }
 }

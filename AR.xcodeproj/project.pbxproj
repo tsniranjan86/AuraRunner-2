@@ -32,6 +32,9 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		D9910B0E2E0CEAFC00F2BDD6 /* AuraRunner-2 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+				"gal-1.jpg" = image.jpeg;
+			};
 			path = "AuraRunner-2";
 			sourceTree = "<group>";
 		};
